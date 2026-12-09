@@ -34,7 +34,7 @@ public class ContingenciaVentasHttp implements ContingenciaVentasPort {
 
     @Autowired
     public ContingenciaVentasHttp(
-            @Value("${retail.integracion.ventas.url:https://g5-servicio-ventas.onrender.com}") String base,
+            @Value("${retail.integracion.ventas.url:https://g5-api-gateway.onrender.com}") String base,
             @Value("${retail.integracion.ventas.timeout-ms:3500}") int timeout,
             TokenServicioG7 token,
             CodigosSucursal codigosSucursal) {
