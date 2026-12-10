@@ -18,7 +18,8 @@ Cumple el criterio "API Management (publicar, asegurar, limitar, monitorear)" de
    ```bash
    CORREO=correo-del-grupo@unmsm.edu.pe bash desplegar.sh
    ```
-   Si la región se rechaza: `REGION=centralus CORREO=... bash desplegar.sh`.
+   Por defecto usa `centralus`. Azure for Students solo permite `chilecentral`, `canadacentral`, `westus`,
+   `mexicocentral` y `centralus` (se ve con `az policy assignment list`); otra región falla con `RequestDisallowedByAzure`.
    Si el nombre está tomado, pasar otro en la variable `APIM` (por ejemplo, el mismo nombre con el sufijo `-unmsm`).
 4. El script imprime el gateway, la clave del POS y el secreto de la pasarela. **No subirlos al repositorio.**
 5. Comprobar:
