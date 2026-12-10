@@ -1,0 +1,54 @@
+# QA manual: integración y performance sobre demanda, fuera del flujo de PR.
+name: QA Manual — Integración y Performance
+run-name: QA manual | ${{ inputs.usuarios }} usuarios · ${{ inputs.segundos }}s
+'on':
+  workflow_dispatch:
+    inputs:
+      segundos:
+        description: Duración por etapa en segundos
+        required: false
+        default: '60'
+      usuarios:
+        description: Etapas de usuarios virtuales separadas por coma
+        required: false
+        default: '1,5,10'
+      max_rpm:
+        description: Límite global de peticiones por minuto
+        required: false
+        default: '120'
+      entorno:
+        description: Descripción del entorno declarado
+        required: false
+        default: 'local,mock'
+permissions:
+  contents: read
+jobs:
+  qa:
+    name: QA manual de integración y performance
+    uses: Taller-SW-Web/devsecops-templates/.github/workflows/workflow-qa.yml@main
+    with:
+      component_name: ms-retail-backend
+      technology: maven
+      language: java
+      app_jar_pattern: retail-*.jar
+      app_health_path: /api/v1/retail/health
+      app_boot_args: >-
+        --spring.profiles.active=local,mock
+        --retail.seguridad.jwks-uri=http://127.0.0.1:9/jwks
+        --retail.integracion.g7.token-url=http://127.0.0.1:9/token
+        --retail.integracion.ventas.url=http://127.0.0.1:9
+        --retail.integracion.ventas.habilitado=false
+        --retail.integracion.ventas.pickup.modo=memoria
+        --retail.integracion.ventas.pedidos.modo=memoria
+        --spring.jpa.show-sql=false
+        --logging.level.pe.edu.unmsm.fisi.retail=WARN
+      integration_script: scripts/ci/integracion.sh
+      integration_postgres_db: retail_s14
+      integration_report_paths: |
+        target/integration-reports/
+        target/postgres-reports/
+      performance_script: scripts/performance/pos.mjs
+      performance_seconds: ${{ inputs.segundos }}
+      performance_users: ${{ inputs.usuarios }}
+      performance_max_rpm: ${{ inputs.max_rpm }}
+      performance_environment: ${{ inputs.entorno }}
