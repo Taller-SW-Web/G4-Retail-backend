@@ -30,3 +30,8 @@ CREATE TABLE IF NOT EXISTS RET_ACCESO_USUARIO (
     ultimo_evento_en      TIMESTAMPTZ NOT NULL,        -- descarta eventos desordenados
     actualizado_en        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Supabase expone las tablas del esquema public por su API REST: se activa RLS como en el resto de RET_*.
+-- El backend se conecta con el rol dueño de las tablas, que no queda afectado.
+ALTER TABLE RET_EVENTO_RECIBIDO ENABLE ROW LEVEL SECURITY;
+ALTER TABLE RET_ACCESO_USUARIO ENABLE ROW LEVEL SECURITY;

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 RG="${RG:-rg-g4-retail}"
-REGION="${REGION:-eastus2}"            # si Azure for Students la rechaza, probar centralus, westus2 o brazilsouth
+REGION="${REGION:-centralus}"          # Azure for Students solo permite chilecentral, canadacentral, westus, mexicocentral y centralus
 APIM="${APIM:-g4-retail-apim}"         # debe ser único en Azure: si está tomado, usar g4-retail-apim-<algo>
 BACKEND="${BACKEND:-https://g4-retail-backend-production.up.railway.app}"
 CORREO="${CORREO:?Defina CORREO=correo del grupo}"
