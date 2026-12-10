@@ -14,7 +14,14 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
@@ -25,6 +32,10 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -53,17 +64,33 @@ public class SeguridadConfig {
     private final String claveMock;
     private final boolean tokensDePruebaHabilitados;
     private final String jwksUri;
+    private final String emisor;
+    private final String audiencia;
     private final ObjectMapper mapper;
 
+    /**
+     * @param emisor    valor exacto que debe traer {@code iss} (SEG-1 de {@code seguridad.md}). Vacio: no se valida.
+     * @param audiencia valor que debe contener {@code aud} (SEG-2). Vacio: no se valida.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
     public SeguridadConfig(
             @Value("${retail.seguridad.mock.clave}") String claveMock,
             @Value("${retail.seguridad.mock.habilitado:false}") boolean tokensDePruebaHabilitados,
             @Value("${retail.seguridad.jwks-uri:https://g7-auth-service.onrender.com/api/v1/auth/.well-known/jwks.json}") String jwksUri,
+            @Value("${retail.seguridad.issuer:}") String emisor,
+            @Value("${retail.seguridad.audience:}") String audiencia,
             ObjectMapper mapper) {
         this.claveMock = claveMock;
         this.tokensDePruebaHabilitados = tokensDePruebaHabilitados;
         this.jwksUri = jwksUri;
+        this.emisor = emisor == null ? "" : emisor.trim();
+        this.audiencia = audiencia == null ? "" : audiencia.trim();
         this.mapper = mapper;
+    }
+
+    /** Sin validacion de emisor ni audiencia (compatibilidad de las pruebas existentes). */
+    public SeguridadConfig(String claveMock, boolean tokensDePruebaHabilitados, String jwksUri, ObjectMapper mapper) {
+        this(claveMock, tokensDePruebaHabilitados, jwksUri, "", "", mapper);
     }
 
     @Bean
@@ -101,13 +128,8 @@ public class SeguridadConfig {
         JwtDecoder hs256Decoder = NimbusJwtDecoder.withSecretKey(clave).build();
 
         return token -> {
-            try {
-                String headerJson = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[0]), StandardCharsets.UTF_8);
-                if (headerJson.contains("\"RS256\"")) {
-                    return resolverDecodificadorRs256().decode(token);
-                }
-            } catch (Exception ignored) {
-                // Si el formato del header no es inspeccionable, delegar en hs256 para el manejo estandar de errores
+            if ("RS256".equals(algoritmo(token))) {
+                return resolverDecodificadorRs256().decode(token);
             }
             if (!tokensDePruebaHabilitados) {
                 throw new BadJwtException("Solo se aceptan tokens RS256 emitidos por Seguridad (G7)");
@@ -120,11 +142,41 @@ public class SeguridadConfig {
         if (rs256Decoder == null) {
             synchronized (this) {
                 if (rs256Decoder == null) {
-                    rs256Decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).build();
+                    NimbusJwtDecoder decodificador = NimbusJwtDecoder.withJwkSetUri(jwksUri)
+                            .jwsAlgorithm(SignatureAlgorithm.RS256).build();
+                    decodificador.setJwtValidator(validadores());
+                    rs256Decoder = decodificador;
                 }
             }
         }
         return rs256Decoder;
+    }
+
+    /**
+     * Vigencia del token siempre; emisor y audiencia si estan configurados (OWASP A07).
+     * Sin estas reglas se aceptaria cualquier token firmado por G7, aunque fuera para otro sistema.
+     */
+    private OAuth2TokenValidator<Jwt> validadores() {
+        List<OAuth2TokenValidator<Jwt>> reglas = new ArrayList<>();
+        reglas.add(emisor.isEmpty() ? JwtValidators.createDefault() : JwtValidators.createDefaultWithIssuer(emisor));
+        if (!audiencia.isEmpty()) {
+            reglas.add(new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
+                    aud -> aud != null && aud.contains(audiencia)));
+        }
+        return new DelegatingOAuth2TokenValidator<>(reglas);
+    }
+
+    /**
+     * Algoritmo declarado en la cabecera del token. Una cabecera ilegible no se trata como HS256:
+     * se rechaza (SEG-3), en lugar de tragar el error y probar con otro decodificador.
+     */
+    private String algoritmo(String token) {
+        try {
+            String cabecera = new String(Base64.getUrlDecoder().decode(token.split("\\.")[0]), StandardCharsets.UTF_8);
+            return mapper.readTree(cabecera).path("alg").asText("");
+        } catch (Exception e) {
+            throw new BadJwtException("La cabecera del token no es legible", e);
+        }
     }
 
     /** Token ausente, vencido o con firma invalida: {@code 401} en el formato canonico. */
