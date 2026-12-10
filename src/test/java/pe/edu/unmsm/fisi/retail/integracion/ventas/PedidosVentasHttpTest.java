@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import pe.edu.unmsm.fisi.retail.exception.ParametroInvalidoException;
 import pe.edu.unmsm.fisi.retail.exception.ServicioExternoNoDisponibleException;
 import pe.edu.unmsm.fisi.retail.integracion.seguridad.TokenServicioG7;
 
@@ -81,6 +82,23 @@ class PedidosVentasHttpTest {
                         .contentType(MediaType.APPLICATION_JSON));
 
         assertThat(adaptador.consultar("PED-2026-99999")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RF-16 (v0.5.10): un 400 de G5 es 400 PARAMETRO_INVALIDO, no un pedido inexistente")
+    void datosInvalidosNoSeConfundenConInexistente() {
+        servidor.expect(requestTo(BASE + "/api/v1/pedidos/PED-MAL"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                        .body("{\"codigo\":\"DATOS_INVALIDOS\",\"mensaje\":\"pedidoId invalido\"}")
+                        .contentType(MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> adaptador.consultar("PED-MAL"))
+                .isInstanceOf(ParametroInvalidoException.class)
+                .satisfies(e -> {
+                    ParametroInvalidoException p = (ParametroInvalidoException) e;
+                    assertThat(p.getCodigo()).isEqualTo("PARAMETRO_INVALIDO");
+                    assertThat(p.getCampo()).isEqualTo("pedidoId");
+                });
     }
 
     @Test
@@ -161,6 +179,21 @@ class PedidosVentasHttpTest {
                 .andRespond(withStatus(HttpStatus.NOT_FOUND));
 
         assertThat(adaptador.buscarPorDocumento("11111111")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RF-16-DOC (v0.5.10): un 400 de Ventas en la búsqueda es 400 PARAMETRO_INVALIDO sobre documentoCliente")
+    void buscaPorDocumentoDatosInvalidos() {
+        servidor.expect(requestTo(BASE + "/api/v1/pedidos?buscar=72345678&pagina=0&tamano=50"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> adaptador.buscarPorDocumento("72345678"))
+                .isInstanceOf(ParametroInvalidoException.class)
+                .satisfies(e -> {
+                    ParametroInvalidoException p = (ParametroInvalidoException) e;
+                    assertThat(p.getCodigo()).isEqualTo("PARAMETRO_INVALIDO");
+                    assertThat(p.getCampo()).isEqualTo("documentoCliente");
+                });
     }
 
     @Test

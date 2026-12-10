@@ -40,7 +40,7 @@ public class VentasClient {
 
     @Autowired
     public VentasClient(
-            @Value("${retail.integracion.ventas.url:https://g5-servicio-ventas.onrender.com}") String baseUrl,
+            @Value("${retail.integracion.ventas.url:https://g5-api-gateway.onrender.com}") String baseUrl,
             @Value("${retail.integracion.ventas.habilitado:true}") boolean habilitado,
             @Value("${retail.integracion.ventas.timeout-ms:3500}") int timeoutMs,
             @Autowired(required = false) RestClient.Builder restClientBuilder,

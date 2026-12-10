@@ -25,7 +25,7 @@ public class PedidosVentasConfig {
     @Bean
     public PedidosVentasPort pedidosVentasPort(
             @Value("${retail.integracion.ventas.pedidos.modo:auto}") String modo,
-            @Value("${retail.integracion.ventas.url:https://g5-servicio-ventas.onrender.com}") String urlVentas,
+            @Value("${retail.integracion.ventas.url:https://g5-api-gateway.onrender.com}") String urlVentas,
             @Value("${retail.integracion.ventas.pedidos.timeout-ms:20000}") int timeoutMs,
             TokenServicioG7 tokenServicio) {
 
