@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.service;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -143,7 +145,7 @@ public class HistorialPedidosService {
         int desde = (int) Math.min((long) page * size, ordenados.size());
         int hasta = Math.min(desde + size, ordenados.size());
         log.info("Consulta de pedidos (F6): codigo={} documento={} encontrados={} origen={}",
-                codigo, documento != null, ordenados.size(), ventas.origen());
+                Logs.seguro(codigo), documento != null, ordenados.size(), ventas.origen());
         return new PaginaPedidosResponse(ordenados.subList(desde, hasta), page, size, ordenados.size());
     }
 

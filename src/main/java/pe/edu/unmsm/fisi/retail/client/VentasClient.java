@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.client;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import pe.edu.unmsm.fisi.retail.config.gestionapi.CorrelacionSaliente;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,7 +88,7 @@ public class VentasClient {
         }
 
         try {
-            log.info("Enviando pedido a Ventas: idempotencyKey={}", idempotencyKey);
+            log.info("Enviando pedido a Ventas: idempotencyKey={}", Logs.seguro(idempotencyKey));
 
             VentasPedidoResponse respuesta = restClient.post()
                     .uri("/api/v1/pedidos")

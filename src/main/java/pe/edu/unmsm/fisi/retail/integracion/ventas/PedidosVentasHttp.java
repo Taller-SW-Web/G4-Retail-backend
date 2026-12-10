@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.integracion.ventas;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -59,11 +61,11 @@ public class PedidosVentasHttp implements PedidosVentasPort {
                 return Optional.empty();
             }
             if (estado == 400) {
-                log.info("Ventas (G5) rechazó por datos inválidos la consulta del pedido {}", pedidoId);
+                log.info("Ventas (G5) rechazó por datos inválidos la consulta del pedido {}", Logs.seguro(pedidoId));
                 throw new ParametroInvalidoException("PARAMETRO_INVALIDO", "pedidoId",
                         "Ventas rechazó el código de pedido por datos inválidos");
             }
-            log.warn("Ventas (G5) respondió {} al consultar el pedido {}", estado, pedidoId);
+            log.warn("Ventas (G5) respondió {} al consultar el pedido {}", estado, Logs.seguro(pedidoId));
             if (estado == 401 || estado == 403) {
                 throw new ServicioExternoNoDisponibleException("VENTAS_CREDENCIAL_RECHAZADA",
                         "Ventas no aceptó la credencial de servicio de Retail");

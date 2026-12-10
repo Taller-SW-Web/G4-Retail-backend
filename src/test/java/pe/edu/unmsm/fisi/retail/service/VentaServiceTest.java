@@ -410,6 +410,9 @@ class VentaServiceTest {
             assertThat(respuesta.ticketRegalo()).isNotNull();
             assertThat(respuesta.ticketRegalo().codigoCanje()).isNotBlank();
             assertThat(respuesta.ticketRegalo().fechaLimiteCambio()).isNotNull();
+            // Spec F5 (v0.6.0): el canje vence a los 7 días, igual que el cambio en mostrador de F9.
+            assertThat(java.time.Duration.between(java.time.OffsetDateTime.now(),
+                    respuesta.ticketRegalo().fechaLimiteCambio()).toDays()).isBetween(6L, 7L);
         }
     }
 

@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.integracion.ventas;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -81,7 +83,8 @@ public class PickupVentasHttp implements PickupVentasPort {
                 throw new ServicioExternoNoDisponibleException("VENTAS_NO_DISPONIBLE",
                         "Ventas confirmó la entrega sin devolver la constancia");
             }
-            log.info("Entrega pickup confirmada en Ventas (G5): pedido={} constancia={}", pedidoId, constancia.constanciaId());
+            log.info("Entrega pickup confirmada en Ventas (G5): pedido={} constancia={}", Logs.seguro(pedidoId),
+                    Logs.seguro(constancia.constanciaId()));
             return constancia;
         } catch (RestClientResponseException e) {
             throw traducir(e, "confirmar la entrega pickup");

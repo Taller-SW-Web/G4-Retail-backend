@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.exception;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -182,7 +184,7 @@ public class GlobalExceptionHandler {
     /** Red de seguridad: nada sale del backend sin el formato canonico. */
     @ExceptionHandler(Exception.class)
     public ProblemDetail manejarNoControlada(Exception ex, HttpServletRequest peticion) {
-        log.error("Error no controlado en {} {}", peticion.getMethod(), peticion.getRequestURI(), ex);
+        log.error("Error no controlado en {} {}", Logs.seguro(peticion.getMethod()), Logs.seguro(peticion.getRequestURI()), ex);
         return construir(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO", "Error interno",
                 "Ocurrio un error inesperado. Reintente o comuniquese con soporte", peticion, List.of());
     }
