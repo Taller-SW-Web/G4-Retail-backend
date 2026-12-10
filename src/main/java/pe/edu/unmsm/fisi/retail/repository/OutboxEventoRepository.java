@@ -28,4 +28,8 @@ public interface OutboxEventoRepository extends JpaRepository<OutboxEvento, UUID
     Optional<OutboxEvento> findByTipoEventoAndAgregadoId(String tipoEvento, String agregadoId);
 
     long countByEstado(EstadoOutbox estado);
+
+    /** Fecha de creación del evento más antiguo en el estado dado, o {@code null} si no hay (métrica de antigüedad). */
+    @Query("select min(e.creadoEn) from OutboxEvento e where e.estado = :estado")
+    OffsetDateTime pendienteMasAntiguo(@Param("estado") EstadoOutbox estado);
 }

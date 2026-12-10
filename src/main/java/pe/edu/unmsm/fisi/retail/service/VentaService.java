@@ -1,6 +1,7 @@
 package pe.edu.unmsm.fisi.retail.service;
 
 import pe.edu.unmsm.fisi.retail.util.Logs;
+import pe.edu.unmsm.fisi.retail.config.observabilidad.MetricasRetail;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -230,6 +231,16 @@ public class VentaService {
      * @return respuesta de la venta
      */
     public VentaResponse registrarVenta(VentaRequest request, String idempotencyKey, UUID usuarioId) {
+        try {
+            return registrarVentaMedida(request, idempotencyKey, usuarioId);
+        } catch (RuntimeException e) {
+            // observabilidad.md: retail.ventas{resultado="rechazada"} alimenta la tasa de ventas fallidas.
+            MetricasRetail.ventaRechazada(request != null && request.pago() != null ? request.pago().medioPago() : null);
+            throw e;
+        }
+    }
+
+    private VentaResponse registrarVentaMedida(VentaRequest request, String idempotencyKey, UUID usuarioId) {
         // 1. Validar idempotencia: si la llave ya fue procesada, devolver la misma respuesta
         VentaProcesada procesada = idempotencyKey == null ? null : cacheIdempotencia.get(idempotencyKey);
         if (procesada != null) {
@@ -391,6 +402,7 @@ public class VentaService {
         }
         log.info("Venta registrada: ventaId={} pedidoId={} serie={} correlativo={} terminal={} total={}",
                 ventaId, pedidoId, serie, correlativo, peticion.terminalPos(), totalCalculado);
+        MetricasRetail.ventaRegistrada(peticion.pago().medioPago(), totalCalculado);
 
         return respuesta;
     }
