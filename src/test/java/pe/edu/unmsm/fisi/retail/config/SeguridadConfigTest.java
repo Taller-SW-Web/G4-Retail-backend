@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -131,6 +132,78 @@ class SeguridadConfigTest {
         String token = tokenRs256(claveG7, Instant.now().minus(5, ChronoUnit.MINUTES));
 
         assertThatThrownBy(() -> decodificador.decode(token)).isInstanceOf(BadJwtException.class);
+    }
+
+    private static final String EMISOR_G7 = "https://g7-auth-service.onrender.com/api/v1/auth";
+
+    private static JwtDecoder decodificadorEstricto(String emisor, String audiencia) {
+        String jwksUri = "http://127.0.0.1:" + servidorJwks.getAddress().getPort() + "/jwks";
+        return new SeguridadConfig(CLAVE_MOCK, false, jwksUri, emisor, audiencia, new ObjectMapper())
+                .decodificadorDeToken();
+    }
+
+    private static String tokenConClaims(String emisor, List<String> audiencia) throws JOSEException {
+        JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
+                .subject(USUARIO_ID)
+                .expirationTime(Date.from(expiracionValida()));
+        if (emisor != null) {
+            claims.issuer(emisor);
+        }
+        if (audiencia != null) {
+            claims.audience(audiencia);
+        }
+        SignedJWT token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(claveG7.getKeyID()).build(),
+                claims.build());
+        token.sign(new RSASSASigner(claveG7));
+        return token.serialize();
+    }
+
+    @Test
+    @DisplayName("SEG-1: rechaza un token firmado por el JWKS de G7 pero emitido por otro emisor")
+    void rechazaEmisorAjeno() throws JOSEException {
+        String token = tokenConClaims("https://otro-emisor.example", null);
+
+        assertThatThrownBy(() -> decodificadorEstricto(EMISOR_G7, "").decode(token))
+                .isInstanceOf(BadJwtException.class);
+    }
+
+    @Test
+    @DisplayName("SEG-1: rechaza un token sin iss cuando el emisor está configurado")
+    void rechazaTokenSinEmisor() throws JOSEException {
+        String token = tokenConClaims(null, null);
+
+        assertThatThrownBy(() -> decodificadorEstricto(EMISOR_G7, "").decode(token))
+                .isInstanceOf(BadJwtException.class);
+    }
+
+    @Test
+    @DisplayName("SEG-1: acepta el token con el emisor configurado")
+    void aceptaEmisorDeG7() throws JOSEException {
+        assertThat(decodificadorEstricto(EMISOR_G7, "").decode(tokenConClaims(EMISOR_G7, null)).getSubject())
+                .isEqualTo(USUARIO_ID);
+    }
+
+    @Test
+    @DisplayName("SEG-2: rechaza un token cuya audiencia no incluye la configurada")
+    void rechazaAudienciaAjena() throws JOSEException {
+        String token = tokenConClaims(EMISOR_G7, List.of("api-ventas"));
+
+        assertThatThrownBy(() -> decodificadorEstricto(EMISOR_G7, "api-retail").decode(token))
+                .isInstanceOf(BadJwtException.class);
+    }
+
+    @Test
+    @DisplayName("SEG-2: acepta un token cuya audiencia incluye la configurada")
+    void aceptaAudiencia() throws JOSEException {
+        String token = tokenConClaims(EMISOR_G7, List.of("api-retail", "api-ventas"));
+
+        assertThat(decodificadorEstricto(EMISOR_G7, "api-retail").decode(token).getSubject()).isEqualTo(USUARIO_ID);
+    }
+
+    @Test
+    @DisplayName("SEG-3: una cabecera ilegible se rechaza aunque los tokens de prueba estén habilitados")
+    void rechazaCabeceraIlegible() {
+        assertThatThrownBy(() -> decodificador.decode("%%%.abc.def")).isInstanceOf(BadJwtException.class);
     }
 
     private static String tokenRs256(RSAKey clave, Instant expiracion) throws JOSEException {

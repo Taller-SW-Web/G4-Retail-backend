@@ -34,7 +34,7 @@ public class PickupVentasConfig {
     @Bean
     public PickupVentasPort pickupVentasPort(
             @Value("${retail.integracion.ventas.pickup.modo:auto}") String modo,
-            @Value("${retail.integracion.ventas.url:https://g5-servicio-ventas.onrender.com}") String urlVentas,
+            @Value("${retail.integracion.ventas.url:https://g5-api-gateway.onrender.com}") String urlVentas,
             @Value("${retail.integracion.ventas.pickup.timeout-ms:20000}") int timeoutMs,
             TokenServicioG7 tokenServicio) {
 

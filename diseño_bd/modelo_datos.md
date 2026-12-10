@@ -334,6 +334,34 @@ Outbox transaccional del mecanismo asíncrono entre microservicios. El servicio 
 | `creado_en` | `TIMESTAMPTZ` | No | — | Registro del evento |
 | `enviado_en` | `TIMESTAMPTZ` | Sí | Obligatorio si `estado = 'ENVIADO'` | Aceptación por el destino |
 
+### Tabla 11: `RET_EVENTO_RECIBIDO` (H6, contrato v0.6.0 §2.10)
+Eventos recibidos por RabbitMQ de Ventas (G5) y Seguridad (G7). La clave primaria `origen:eventoId` descarta los duplicados de la entrega "al menos una vez" (`specs/generales/eventos-asincronos.md`). Se crea con `diseño_bd/migracion-h6-eventos.sql`.
+
+| Campo | Tipo SQL | Nulo | Restricciones / Valores | Descripción |
+| :--- | :--- | :---: | :--- | :--- |
+| `id` | `VARCHAR(150)` | No | `PRIMARY KEY` | `VENTAS:<idEvento>` o `SEGURIDAD:<eventoId>` |
+| `origen` | `VARCHAR(20)` | No | `CHECK IN ('VENTAS', 'SEGURIDAD')` | Módulo productor |
+| `evento_id` | `VARCHAR(100)` | No | — | Id del evento según el productor |
+| `tipo` | `VARCHAR(60)` | No | — | `pedido.anulado`, `usuario.bloqueado`, ... |
+| `referencia` | `VARCHAR(100)` | Sí | — | `pedidoId` o `usuarioId` |
+| `detalle` | `VARCHAR(300)` | Sí | — | Motivo de la anulación; sin datos personales |
+| `estado` | `VARCHAR(20)` | No | `CHECK IN ('PROCESADO', 'DESCARTADO')` | `DESCARTADO`: otro canal, tipo sin efecto o desordenado |
+| `fecha_evento` | `TIMESTAMPTZ` | No | — | `fecha` del evento |
+| `recibido_en` | `TIMESTAMPTZ` | No | Índice `(origen, tipo, recibido_en)` | Llegada a Retail |
+
+### Tabla 12: `RET_ACCESO_USUARIO` (H6, `eventos-asincronos.md` §5.2)
+Estado de acceso según los eventos de Seguridad (G7). Corta el acceso de un vendedor bloqueado o dado de baja aunque su token siga vigente (`403 USUARIO_BLOQUEADO`). No reemplaza a `RET_PERSONAL_TIENDA`.
+
+| Campo | Tipo SQL | Nulo | Restricciones / Valores | Descripción |
+| :--- | :--- | :---: | :--- | :--- |
+| `usuario_id` | `UUID` | No | `PRIMARY KEY` | `sub` del usuario en G7 |
+| `bloqueado` | `BOOLEAN` | No | `DEFAULT false` | Bloqueo activo |
+| `bloqueado_hasta` | `TIMESTAMPTZ` | Sí | — | Fin del bloqueo; `NULL` con `bloqueado = true` es indefinido |
+| `desactivado` | `BOOLEAN` | No | `DEFAULT false` | Cuenta dada de baja |
+| `tokens_validos_desde` | `TIMESTAMPTZ` | Sí | — | Tokens emitidos antes no sirven (`usuario.roles_cambiados`) |
+| `ultimo_evento_en` | `TIMESTAMPTZ` | No | — | Descarta eventos más viejos que el último aplicado |
+| `actualizado_en` | `TIMESTAMPTZ` | No | — | Auditoría |
+
 ---
 
 ## 4. Índices de Rendimiento Recomendados

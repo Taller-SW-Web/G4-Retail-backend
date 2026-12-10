@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.integracion.ventas;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import pe.edu.unmsm.fisi.retail.exception.ParametroInvalidoException;
 import pe.edu.unmsm.fisi.retail.exception.ServicioExternoNoDisponibleException;
 import pe.edu.unmsm.fisi.retail.integracion.seguridad.TokenServicioG7;
 
@@ -23,8 +26,10 @@ import java.util.Optional;
  *
  * <p>La búsqueda por documento (RF-16-DOC) exige además {@code ventas:pedidos:buscar-documento}.</p>
  *
- * <p>Un {@code 404} (o {@code 400} por un id mal formado) se lee como "no existe". Un {@code 401} o
- * {@code 403} es {@code 503 VENTAS_CREDENCIAL_RECHAZADA}; una caída, un timeout o un {@code 5xx},
+ * <p>Un {@code 404} se lee como "no existe": G5 lo usa también para ocultar a Retail los pedidos de
+ * otros canales sin recojo en tienda. Un {@code 400} (datos inválidos) es {@code 400 PARAMETRO_INVALIDO}
+ * y no se confunde con un pedido inexistente (contrato v0.5.10, §5.6). Un {@code 401} o {@code 403} es
+ * {@code 503 VENTAS_CREDENCIAL_RECHAZADA}; una caída, un timeout o un {@code 5xx},
  * {@code 503 VENTAS_NO_DISPONIBLE}.</p>
  */
 @Slf4j
@@ -52,10 +57,15 @@ public class PedidosVentasHttp implements PedidosVentasPort {
             return Optional.ofNullable(pedido);
         } catch (RestClientResponseException e) {
             int estado = e.getStatusCode().value();
-            if (estado == 404 || estado == 400) {
+            if (estado == 404) {
                 return Optional.empty();
             }
-            log.warn("Ventas (G5) respondió {} al consultar el pedido {}", estado, pedidoId);
+            if (estado == 400) {
+                log.info("Ventas (G5) rechazó por datos inválidos la consulta del pedido {}", Logs.seguro(pedidoId));
+                throw new ParametroInvalidoException("PARAMETRO_INVALIDO", "pedidoId",
+                        "Ventas rechazó el código de pedido por datos inválidos");
+            }
+            log.warn("Ventas (G5) respondió {} al consultar el pedido {}", estado, Logs.seguro(pedidoId));
             if (estado == 401 || estado == 403) {
                 throw new ServicioExternoNoDisponibleException("VENTAS_CREDENCIAL_RECHAZADA",
                         "Ventas no aceptó la credencial de servicio de Retail");
@@ -109,6 +119,11 @@ public class PedidosVentasHttp implements PedidosVentasPort {
             int estado = e.getStatusCode().value();
             if (estado == 404) {
                 return null;
+            }
+            if (estado == 400) {
+                log.info("Ventas (G5) rechazó por datos inválidos la búsqueda por documento");
+                throw new ParametroInvalidoException("PARAMETRO_INVALIDO", "documentoCliente",
+                        "Ventas rechazó el documento por datos inválidos");
             }
             log.warn("Ventas (G5) respondió {} a la búsqueda por documento", estado);
             if (estado == 401 || estado == 403) {

@@ -1,0 +1,10 @@
+# Excepciones documentadas de Trivy (specs/generales/seguridad.md, §5 "Riesgos aceptados").
+# Revisar el 31/01/2027 o en cuanto Spring publique un parche en la rama 6.2.x.
+#
+# Spring Framework 6.2.19 (Spring Boot 3.5.x). No tienen arreglo en 6.2.x; solo en Spring 7 (Boot 4),
+# una migración mayor que no se hará antes de la entrega final (12/12/2026). No aplican a Retail:
+# - CVE-2026-47884: afecta a las vistas XSLT (XsltView). Retail es una API REST JSON sin vistas.
+# - CVE-2026-47890: afecta a respuestas Server-Sent Events. Retail no expone SSE.
+# Aprobado por el PO (Mihael) el 10/12/2026.
+CVE-2026-47884
+CVE-2026-47890

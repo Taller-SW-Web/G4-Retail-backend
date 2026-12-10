@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.service;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
@@ -270,8 +272,8 @@ public class CambioServiceImpl implements CambioService {
             solicitud.setEstadoInventario(EstadoInventarioCambio.PENDIENTE);
             solicitud.setPedidoPendiente(serializar(pedido));
             solicitud.setIntentosEnvio(1);
-            log.warn("Pedido del cambio {} pendiente en Ventas: {}", clave,
-                    ((ResultadoPedidoCambio.NoDisponible) resultado).motivo());
+            log.warn("Pedido del cambio {} pendiente en Ventas: {}", Logs.seguro(clave),
+                    Logs.seguro(((ResultadoPedidoCambio.NoDisponible) resultado).motivo()));
         }
 
         if (tipo == TipoCambio.MAYOR_VALOR) {

@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.config.gestionapi;
 
+import pe.edu.unmsm.fisi.retail.config.observabilidad.MetricasRetail;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import pe.edu.unmsm.fisi.retail.util.Logs;
 
 /**
  * Política de límite de peticiones del API Management de Retail (contrato v0.5, §2.8).
@@ -48,13 +51,21 @@ public class LimitePeticionesFilter extends OncePerRequestFilter {
     private final LimitadorPeticiones limitador;
     private final boolean habilitado;
     private final ObjectMapper mapper;
+    private final String cabeceraIp;
 
+    /**
+     * @param cabeceraIp cabecera con la IP del cliente que escribe el proxy de la plataforma y que el cliente
+     *                   no puede falsificar (SEG-4 de {@code seguridad.md}); vacía = IP de la conexión.
+     *                   Nunca el primer valor de {@code X-Forwarded-For}, que lo escribe el propio cliente.
+     */
     public LimitePeticionesFilter(
             @Value("${retail.api.limite.habilitado:true}") boolean habilitado,
             @Value("${retail.api.limite.peticiones-por-minuto:120}") int porMinuto,
+            @Value("${retail.api.limite.cabecera-ip:X-Real-IP}") String cabeceraIp,
             ObjectProvider<Clock> reloj,
             ObjectMapper mapper) {
         this.habilitado = habilitado;
+        this.cabeceraIp = cabeceraIp == null ? "" : cabeceraIp.trim();
         this.limitador = new LimitadorPeticiones(porMinuto, reloj.getIfAvailable(Clock::systemUTC));
         this.mapper = mapper;
     }
@@ -77,21 +88,22 @@ public class LimitePeticionesFilter extends OncePerRequestFilter {
             cadena.doFilter(peticion, respuesta);
             return;
         }
-        log.warn("Límite de peticiones excedido: cliente={} ruta={} {}", cliente, peticion.getMethod(),
-                peticion.getRequestURI());
+        log.warn("Límite de peticiones excedido: cliente={} ruta={} {}", cliente, Logs.seguro(peticion.getMethod()),
+                Logs.seguro(peticion.getRequestURI()));
+        MetricasRetail.rechazoSeguridad("limite");
         respuesta.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(resultado.reintentarEnSegundos()));
         escribir429(peticion, respuesta, resultado);
     }
 
     /** Vendedor autenticado o, si no hay token, su IP. */
-    private static String cliente(HttpServletRequest peticion) {
+    private String cliente(HttpServletRequest peticion) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof Jwt jwt && jwt.getSubject() != null) {
             return "usuario:" + jwt.getSubject();
         }
-        String reenviada = peticion.getHeader("X-Forwarded-For");
-        String ip = reenviada != null && !reenviada.isBlank() ? reenviada.split(",")[0].trim() : peticion.getRemoteAddr();
-        return "ip:" + ip;
+        String delProxy = cabeceraIp.isEmpty() ? null : peticion.getHeader(cabeceraIp);
+        String ip = delProxy != null && !delProxy.isBlank() ? delProxy.trim() : peticion.getRemoteAddr();
+        return "ip:" + Logs.seguro(ip);
     }
 
     private void escribir429(HttpServletRequest peticion, HttpServletResponse respuesta,

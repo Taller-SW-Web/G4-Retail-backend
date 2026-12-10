@@ -31,8 +31,19 @@ public record FiltroCatalogo(String q, String categoriaId, String marcaId, int p
      * Traduce la paginacion de Retail, que empieza en 0 (seccion 2.7 del contrato), a la de G6,
      * que empieza en 1.
      */
+    /** Pagina mas alta que se pide a G6; mas alla no hay catalogo real. */
+    static final int PAGINA_MAXIMA = 10_000;
+
     public static FiltroCatalogo desdePaginacionRetail(String q, String categoriaId, String marcaId,
                                                        int page, int size) {
-        return new FiltroCatalogo(q, categoriaId, marcaId, page + 1, size);
+        // La pagina llega del cliente: se acota antes de sumar para que no desborde (CodeQL tainted-arithmetic).
+        int pagina = page;
+        if (pagina < 0) {
+            pagina = 0;
+        }
+        if (pagina > PAGINA_MAXIMA) {
+            pagina = PAGINA_MAXIMA;
+        }
+        return new FiltroCatalogo(q, categoriaId, marcaId, pagina + 1, size);
     }
 }

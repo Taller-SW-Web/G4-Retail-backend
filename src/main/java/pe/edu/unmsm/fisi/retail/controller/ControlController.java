@@ -10,11 +10,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pe.edu.unmsm.fisi.retail.dto.ControlDtos.CampanaVigenteResponse;
+import pe.edu.unmsm.fisi.retail.dto.ControlDtos.PedidoAnuladoResponse;
 import pe.edu.unmsm.fisi.retail.dto.ControlDtos.ResumenControlResponse;
 import pe.edu.unmsm.fisi.retail.dto.ControlDtos.VarianteCriticaResponse;
 import pe.edu.unmsm.fisi.retail.dto.PedidoPickupResponse;
 import pe.edu.unmsm.fisi.retail.exception.AccesoDenegadoException;
 import pe.edu.unmsm.fisi.retail.service.ControlService;
+import pe.edu.unmsm.fisi.retail.service.PedidosAnuladosService;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,6 +33,7 @@ import java.util.UUID;
 public class ControlController {
 
     private final ControlService controlService;
+    private final PedidosAnuladosService pedidosAnuladosService;
 
     /** Contadores del badge de la campana; la SPA lo consulta cada 60 s. */
     @GetMapping("/resumen")
@@ -56,6 +59,12 @@ public class ControlController {
     @GetMapping("/campanas-vigentes")
     public List<CampanaVigenteResponse> campanasVigentes(@AuthenticationPrincipal Jwt token) {
         return controlService.campanasVigentes(usuarioDelToken(token));
+    }
+
+    /** Pedidos RETAIL que Ventas anuló en las últimas 24 h, recibidos por RabbitMQ (contrato v0.6.0). */
+    @GetMapping("/pedidos-anulados")
+    public List<PedidoAnuladoResponse> pedidosAnulados(@AuthenticationPrincipal Jwt token) {
+        return pedidosAnuladosService.recientes(usuarioDelToken(token));
     }
 
     private UUID usuarioDelToken(Jwt token) {

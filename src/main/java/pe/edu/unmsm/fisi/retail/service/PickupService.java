@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.service;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -99,7 +101,7 @@ public class PickupService {
 
         EntregaPickupResponse constancia = ventas.confirmarEntrega(pedidoId, peticion);
         log.info("Pickup entregado: pedido={} tienda={} vendedor={} tercero={} origen={}",
-                pedidoId, tiendaId, usuarioId, peticion.esTerceroAutorizado(), ventas.origen());
+                Logs.seguro(pedidoId), Logs.seguro(tiendaId), usuarioId, peticion.esTerceroAutorizado(), ventas.origen());
         return constancia;
     }
 

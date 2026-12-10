@@ -1,0 +1,21 @@
+{
+  "prueba": "estres",
+  "modo": "local",
+  "base": "http://retail-perf-app:8080",
+  "peticiones": 184133,
+  "rps": 557.9926565393966,
+  "p50_ms": 645.609327,
+  "p95_ms": 2464.8071514,
+  "p99_ms": 2895.0104522799998,
+  "max_ms": 5284.340514,
+  "errores_pct": 0,
+  "vus_max": 2000,
+  "umbrales": {
+    "http_req_duration": {
+      "p(95)<500": false
+    },
+    "http_req_failed": {
+      "rate<0.01": true
+    }
+  }
+}

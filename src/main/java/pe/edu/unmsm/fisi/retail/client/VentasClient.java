@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.client;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import pe.edu.unmsm.fisi.retail.config.gestionapi.CorrelacionSaliente;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +42,7 @@ public class VentasClient {
 
     @Autowired
     public VentasClient(
-            @Value("${retail.integracion.ventas.url:https://g5-servicio-ventas.onrender.com}") String baseUrl,
+            @Value("${retail.integracion.ventas.url:https://g5-api-gateway.onrender.com}") String baseUrl,
             @Value("${retail.integracion.ventas.habilitado:true}") boolean habilitado,
             @Value("${retail.integracion.ventas.timeout-ms:3500}") int timeoutMs,
             @Autowired(required = false) RestClient.Builder restClientBuilder,
@@ -86,7 +88,7 @@ public class VentasClient {
         }
 
         try {
-            log.info("Enviando pedido a Ventas: idempotencyKey={}", idempotencyKey);
+            log.info("Enviando pedido a Ventas: idempotencyKey={}", Logs.seguro(idempotencyKey));
 
             VentasPedidoResponse respuesta = restClient.post()
                     .uri("/api/v1/pedidos")
