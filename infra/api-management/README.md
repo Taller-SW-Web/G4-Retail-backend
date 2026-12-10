@@ -19,7 +19,7 @@ Cumple el criterio "API Management (publicar, asegurar, limitar, monitorear)" de
    CORREO=correo-del-grupo@unmsm.edu.pe bash desplegar.sh
    ```
    Si la región se rechaza: `REGION=centralus CORREO=... bash desplegar.sh`.
-   Si el nombre está tomado: `APIM=g4-retail-apim-unmsm CORREO=... bash desplegar.sh`.
+   Si el nombre está tomado, pasar otro en la variable `APIM` (por ejemplo, el mismo nombre con el sufijo `-unmsm`).
 4. El script imprime el gateway, la clave del POS y el secreto de la pasarela. **No subirlos al repositorio.**
 5. Comprobar:
    ```bash
