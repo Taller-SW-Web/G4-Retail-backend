@@ -21,4 +21,6 @@ paths = [
 commits = [
     "9fe8a9f2604b4ce7e3f923679e2f92c96c5e9df9",
     "95ad83b6024298dabccd2d7458cd0704c2057004",
+    # Falso positivo: "APIM=g4-retail-apim-unmsm" en infra/api-management/README.md (nombre de recurso, no clave).
+    "d5e4773d3afd7e3f128f36bb0a98fcad5a048e79",
 ]

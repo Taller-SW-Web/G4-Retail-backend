@@ -1,0 +1,27 @@
+{
+  "prueba": "carga",
+  "modo": "local",
+  "base": "http://retail-perf-app:8080",
+  "peticiones": 55684,
+  "rps": 231.51519458492615,
+  "p50_ms": 2.3637185,
+  "p95_ms": 62.02020624999977,
+  "p99_ms": null,
+  "max_ms": 599.092714,
+  "errores_pct": 0,
+  "vus_max": 100,
+  "umbrales": {
+    "http_req_failed": {
+      "rate<0.01": true
+    },
+    "http_req_duration{nombre:catalogo}": {
+      "p(95)<800": true
+    },
+    "http_req_duration": {
+      "p(95)<500": true
+    },
+    "http_req_duration{nombre:carrito}": {
+      "p(95)<500": true
+    }
+  }
+}
