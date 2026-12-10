@@ -1,0 +1,68 @@
+<!--
+  Política de la API "retail" en el Azure API Management de Retail (contrato v0.6.0 §2.8,
+  specs/generales/seguridad.md SEG-7).
+
+  Publicar:   la API propia (/api/v1/retail/*) importada desde el OpenAPI del backend.
+  Asegurar:   clave de suscripción obligatoria (productos retail-pos y retail-modulos). El JWT de G7
+              sigue validándose en el backend: la clave identifica al consumidor, no al usuario.
+  Limitar:    300 peticiones por minuto por suscripción; la 301 responde 429 con Retry-After.
+  Monitorear: métricas y analítica del APIM por suscripción (portal → Analytics / Metrics).
+
+  La pasarela agrega X-Retail-Pasarela con el named value secreto-pasarela. Con
+  RETAIL_PASARELA_SECRETO en Railway, el backend rechaza lo que no pase por aquí (403 PASARELA_REQUERIDA).
+-->
+<policies>
+  <inbound>
+    <base />
+    <cors allow-credentials="false" terminate-unmatched-request="true">
+      <allowed-origins>
+        <origin>https://g4-retail-frontend-gamma.vercel.app</origin>
+        <origin>http://localhost:5173</origin>
+      </allowed-origins>
+      <allowed-methods preflight-result-max-age="600">
+        <method>GET</method>
+        <method>POST</method>
+        <method>PUT</method>
+        <method>PATCH</method>
+        <method>DELETE</method>
+        <method>OPTIONS</method>
+      </allowed-methods>
+      <allowed-headers>
+        <header>Authorization</header>
+        <header>Content-Type</header>
+        <header>Idempotency-Key</header>
+        <header>X-Correlation-Id</header>
+        <header>Ocp-Apim-Subscription-Key</header>
+      </allowed-headers>
+      <expose-headers>
+        <header>X-Correlation-Id</header>
+        <header>X-Api-Version</header>
+        <header>Retry-After</header>
+        <header>X-RateLimit-Limit</header>
+        <header>X-RateLimit-Remaining</header>
+      </expose-headers>
+    </cors>
+    <rate-limit calls="300" renewal-period="60" remaining-calls-header-name="X-Apim-RateLimit-Remaining" />
+    <!-- La clave identifica al consumidor ante la pasarela; el backend no la necesita. -->
+    <set-header name="Ocp-Apim-Subscription-Key" exists-action="delete" />
+    <!-- El CORS lo resuelve la pasarela: el backend no debe duplicar las cabeceras. -->
+    <set-header name="Origin" exists-action="delete" />
+    <set-header name="X-Retail-Pasarela" exists-action="override">
+      <value>{{secreto-pasarela}}</value>
+    </set-header>
+    <set-header name="X-Retail-Consumidor" exists-action="override">
+      <value>@(context.Subscription?.Name ?? "anonimo")</value>
+    </set-header>
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+    <set-header name="X-Retail-Pasarela" exists-action="delete" />
+    <set-header name="X-Powered-By" exists-action="delete" />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
