@@ -56,4 +56,9 @@ public final class ControlDtos {
             OffsetDateTime vigenteDesde,
             OffsetDateTime vigenteHasta) {
     }
+
+    /** Pedido del canal RETAIL que Ventas (G5) anuló, recibido por RabbitMQ (contrato v0.6.0, §5.11). */
+    public record PedidoAnuladoResponse(String pedidoId, String motivo, java.time.OffsetDateTime anuladoEn,
+                                        java.time.OffsetDateTime recibidoEn) {
+    }
 }
