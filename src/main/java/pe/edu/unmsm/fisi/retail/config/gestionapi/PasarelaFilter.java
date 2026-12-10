@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.config.gestionapi;
 
+import pe.edu.unmsm.fisi.retail.config.observabilidad.MetricasRetail;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -64,6 +66,7 @@ public class PasarelaFilter extends OncePerRequestFilter {
             cadena.doFilter(peticion, respuesta);
             return;
         }
+        MetricasRetail.rechazoSeguridad("pasarela");
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
                 "La API de Retail solo se consume a través de su API Management");
         problema.setType(URI.create("https://retail.g4/problemas/pasarela-requerida"));

@@ -1,0 +1,47 @@
+# Reglas de alerta de Retail (specs/generales/observabilidad.md, §5), en formato de reglas de Prometheus.
+# En Grafana Cloud: Alerting → Alert rules → New alert rule, una por bloque (pasos en README.md).
+# Todas notifican al contact point "retail-g4-correo".
+groups:
+  - name: retail-g4
+    interval: 1m
+    rules:
+      - alert: RetailErrores5xx
+        expr: |
+          100 * sum(rate(http_server_request_duration_seconds_count{job=~"(.*/)?g4-retail-backend",http_response_status_code=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_server_request_duration_seconds_count{job=~"(.*/)?g4-retail-backend"}[5m])), 1e-9) > 5
+        for: 5m
+        labels: { severidad: critica }
+        annotations:
+          summary: "Más de 5 % de errores 5xx en el backend de Retail"
+          accion: "Abrir el dashboard (fila Dependencias): si falla G5 o G6, avisar a ese grupo; si es propio, ver los logs de Railway y hacer rollback."
+
+      - alert: RetailPosLento
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~"(.*/)?g4-retail-backend"}[5m]))) > 2
+        for: 5m
+        labels: { severidad: media }
+        annotations:
+          summary: "El p95 de Retail supera 2 s"
+          accion: "Comparar con la latencia hacia G5 y G6. Si son ellos, el POS sigue (caché y contingencia); si es propio, revisar el pool de BD."
+
+      - alert: RetailIncidenciasSinLlegarAG6
+        expr: |
+          max({__name__=~"retail_outbox_antiguedad.*",job=~"(.*/)?g4-retail-backend"}) > 300
+            or max({__name__=~"retail_outbox_fallidos.*",job=~"(.*/)?g4-retail-backend"}) > 0
+        for: 1m
+        labels: { severidad: alta }
+        annotations:
+          summary: "Hay incidencias de inventario que no llegan a G6 (outbox)"
+          accion: "Avisar a G6 (Poma). El job reintenta cada 30 s; un FALLIDO se reencola a mano en RET_OUTBOX_EVENTO."
+
+      - alert: RetailAbusoSeguridad
+        expr: |
+          sum(increase({__name__=~"retail_seguridad_rechazos(_total)?",job=~"(.*/)?g4-retail-backend"}[5m])) > 30
+        for: 0m
+        labels: { severidad: media }
+        annotations:
+          summary: "Más de 30 rechazos de seguridad (401/403/429) en 5 minutos"
+          accion: "Revisar en los logs el motivo y el origen (correlationId). Si es un ataque, bajar RETAIL_LIMITE_PETICIONES_POR_MINUTO."
+
+# "POS caído" no es una regla de métricas: es un chequeo de Synthetic Monitoring (HTTP cada 1 min a
+# https://g4-retail-backend-production.up.railway.app/actuator/health, alerta si falla 2 veces seguidas).

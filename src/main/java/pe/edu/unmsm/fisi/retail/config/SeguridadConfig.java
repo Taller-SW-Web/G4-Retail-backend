@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.config;
 
+import pe.edu.unmsm.fisi.retail.config.observabilidad.MetricasRetail;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -58,7 +60,7 @@ public class SeguridadConfig {
      * documentacion OpenAPI/Swagger, que describe el contrato sin exponer datos de negocio.
      */
     private static final String[] RUTAS_PUBLICAS = {
-            "/api/v1/retail/health", "/h2-console/**",
+            "/api/v1/retail/health", "/actuator/health", "/h2-console/**",
             "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"};
 
     private final String claveMock;
@@ -182,17 +184,23 @@ public class SeguridadConfig {
     /** Token ausente, vencido o con firma invalida: {@code 401} en el formato canonico. */
     @Bean
     public AuthenticationEntryPoint puntoDeEntrada() {
-        return (peticion, respuesta, excepcion) -> escribirProblema(peticion, respuesta,
+        return (peticion, respuesta, excepcion) -> {
+            MetricasRetail.rechazoSeguridad("token_invalido");
+            escribirProblema(peticion, respuesta,
                 HttpStatus.UNAUTHORIZED, "TOKEN_INVALIDO",
                 "No autenticado", "El token esta ausente, vencido o su firma no es valida");
+        };
     }
 
     /** Token valido pero sin permiso suficiente: {@code 403} en el formato canonico. */
     @Bean
     public AccessDeniedHandler manejadorDeAccesoDenegado() {
-        return (peticion, respuesta, excepcion) -> escribirProblema(peticion, respuesta,
+        return (peticion, respuesta, excepcion) -> {
+            MetricasRetail.rechazoSeguridad("acceso_denegado");
+            escribirProblema(peticion, respuesta,
                 HttpStatus.FORBIDDEN, "ACCESO_DENEGADO",
                 "Acceso denegado", "El token es valido pero no tiene permiso para esta operacion");
+        };
     }
 
     /**

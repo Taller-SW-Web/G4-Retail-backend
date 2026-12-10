@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.config.gestionapi;
 
+import pe.edu.unmsm.fisi.retail.config.observabilidad.MetricasRetail;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -88,6 +90,7 @@ public class LimitePeticionesFilter extends OncePerRequestFilter {
         }
         log.warn("Límite de peticiones excedido: cliente={} ruta={} {}", cliente, Logs.seguro(peticion.getMethod()),
                 Logs.seguro(peticion.getRequestURI()));
+        MetricasRetail.rechazoSeguridad("limite");
         respuesta.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(resultado.reintentarEnSegundos()));
         escribir429(peticion, respuesta, resultado);
     }

@@ -48,6 +48,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
+        <!-- Observabilidad (specs/generales/observabilidad.md): health y metricas de negocio con Micrometer -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <!-- Documentación interactiva: OpenAPI en /v3/api-docs y Swagger UI en /swagger-ui.html -->
         <dependency>
             <groupId>org.springdoc</groupId>
