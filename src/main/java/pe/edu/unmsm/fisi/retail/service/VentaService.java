@@ -1,5 +1,7 @@
 package pe.edu.unmsm.fisi.retail.service;
 
+import pe.edu.unmsm.fisi.retail.util.Logs;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
@@ -67,6 +69,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 @Service
 public class VentaService {
+
+    /** Vigencia del ticket de regalo: el mismo plazo del cambio en mostrador de F9 (spec F5, v0.6.0). */
+    static final int DIAS_TICKET_REGALO = 7;
 
     /** IGV vigente en Peru: 18 %. */
     private static final BigDecimal TASA_IGV = new BigDecimal("0.18");
@@ -236,7 +241,7 @@ public class VentaService {
                 throw new ConflictoException("IDEMPOTENCY_CONFLICT",
                         "La clave de idempotencia ya fue utilizada con una venta diferente");
             }
-            log.info("Idempotencia activada para llave={}", idempotencyKey);
+            log.info("Idempotencia activada para llave={}", Logs.seguro(idempotencyKey));
             return procesada.respuesta();
         }
 
@@ -433,7 +438,7 @@ public class VentaService {
         if (request.emitirTicketRegalo()) {
             ticketRegalo = new VentaResponse.TicketRegalo(
                     "CANJE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
-                    ahora.plusDays(30)
+                    ahora.plusDays(DIAS_TICKET_REGALO)
             );
         }
 
