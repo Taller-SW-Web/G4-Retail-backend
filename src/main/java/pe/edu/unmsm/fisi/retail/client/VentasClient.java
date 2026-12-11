@@ -155,12 +155,17 @@ public class VentasClient {
         }
     }
 
-    /** Lee el {@code code} de un problem+json; si no viene, el rechazo queda como {@code RECHAZADO_POR_VENTAS}. */
+    /**
+     * Lee el {@code code} de un problem+json o el {@code codigo} del formato de error de G5; si no viene ninguno,
+     * el rechazo queda como {@code RECHAZADO_POR_VENTAS}.
+     */
     private static String codigoDe(String cuerpo) {
         try {
             JsonNode nodo = new ObjectMapper().readTree(cuerpo);
-            if (nodo != null && nodo.hasNonNull("code")) {
-                return nodo.get("code").asText();
+            for (String campo : new String[] {"code", "codigo"}) {
+                if (nodo != null && nodo.hasNonNull(campo)) {
+                    return nodo.get(campo).asText();
+                }
             }
         } catch (Exception ignorado) {
             // cuerpo vacio o que no es JSON
