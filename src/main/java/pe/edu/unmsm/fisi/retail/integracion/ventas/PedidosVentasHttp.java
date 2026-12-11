@@ -72,7 +72,7 @@ public class PedidosVentasHttp implements PedidosVentasPort {
             }
             throw noDisponible();
         } catch (RestClientException e) {
-            log.warn("Ventas (G5) no respondió al consultar el pedido {}: {}", pedidoId, e.getMessage());
+            log.warn("Ventas (G5) no respondió al consultar el pedido {}: {}", Logs.seguro(pedidoId), Logs.seguro(e.getMessage()));
             throw noDisponible();
         }
     }
