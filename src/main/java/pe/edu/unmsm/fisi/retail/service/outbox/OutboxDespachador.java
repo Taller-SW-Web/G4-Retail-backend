@@ -86,7 +86,7 @@ public class OutboxDespachador {
     private boolean procesar(OutboxEvento evento) {
         DestinoOutbox destino = destinos.get(evento.getDestino());
         if (destino == null) {
-            fallar(evento, "No hay adaptador configurado para el destino " + evento.getDestino());
+            fallar(evento, "No hay adaptador configurado para el destino " + evento.getDestino(), false);
             return false;
         }
         evento.setIntentos(evento.getIntentos() + 1);
@@ -105,7 +105,7 @@ public class OutboxDespachador {
 
     private void registrarFallo(OutboxEvento evento, String motivo, boolean definitivo) {
         if (definitivo || evento.getIntentos() >= maxIntentos) {
-            fallar(evento, motivo);
+            fallar(evento, motivo, definitivo);
         } else {
             reprogramar(evento, motivo);
         }
@@ -133,14 +133,14 @@ public class OutboxDespachador {
                 evento.getId(), evento.getTipoEvento(), evento.getIntentos(), espera.toSeconds(), motivo);
     }
 
-    private void fallar(OutboxEvento evento, String motivo) {
+    private void fallar(OutboxEvento evento, String motivo, boolean definitivo) {
         evento.setEstado(EstadoOutbox.FALLIDO);
         evento.setUltimoError(recortar(motivo));
         repositorio.save(evento);
         log.error("Outbox: evento {} ({}, agregado={}) FALLIDO tras {} intentos: {}",
                 evento.getId(), evento.getTipoEvento(), evento.getAgregadoId(), evento.getIntentos(), motivo);
         tipo(evento).ifPresent(t -> eventos.publishEvent(
-                new EventoOutboxFallido(t, evento.getAgregadoId(), evento.getIntentos(), motivo)));
+                new EventoOutboxFallido(t, evento.getAgregadoId(), evento.getIntentos(), motivo, definitivo)));
     }
 
     /** Espera antes del siguiente intento: {@code base × 2^(intentos−1)}, sin pasar del tope. */

@@ -30,11 +30,13 @@ class MetricasOutboxTest {
                 .thenReturn(OffsetDateTime.ofInstant(AHORA.minusSeconds(600), ZoneOffset.UTC));
         SimpleMeterRegistry registro = new SimpleMeterRegistry();
 
-        new MetricasOutbox(repositorio, registro, Clock.fixed(AHORA, ZoneOffset.UTC));
+        // El Gauge guarda una referencia débil: se retiene el objeto para que no se recolecte a mitad de la prueba.
+        MetricasOutbox metricas = new MetricasOutbox(repositorio, registro, Clock.fixed(AHORA, ZoneOffset.UTC));
 
         assertThat(registro.get("retail.outbox.antiguedad").gauge().value()).isGreaterThanOrEqualTo(600);
         assertThat(registro.get("retail.outbox.pendientes").gauge().value()).isEqualTo(1);
         assertThat(registro.get("retail.outbox.fallidos").gauge().value()).isZero();
+        java.lang.ref.Reference.reachabilityFence(metricas);
     }
 
     @Test

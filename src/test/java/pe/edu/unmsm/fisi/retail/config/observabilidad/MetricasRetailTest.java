@@ -60,4 +60,18 @@ class MetricasRetailTest {
         assertThat(registro.get(MetricasRetail.EVENTOS_RECIBIDOS).tag("origen", "ventas").tag("resultado", "duplicado")
                 .counter().count()).isEqualTo(1.0);
     }
+
+    @Test
+    @DisplayName("Al arrancar, los rechazos de seguridad existen en 0 para que la alerta vea el primer aumento")
+    void rechazosNacenEnCero() {
+        MetricasRetail.inicializarRechazos();
+
+        for (String motivo : MetricasRetail.MOTIVOS_RECHAZO) {
+            assertThat(registro.get(MetricasRetail.SEGURIDAD_RECHAZOS).tag("motivo", motivo).counter().count())
+                    .isZero();
+        }
+        MetricasRetail.rechazoSeguridad("pasarela");
+        assertThat(registro.get(MetricasRetail.SEGURIDAD_RECHAZOS).tag("motivo", "pasarela").counter().count())
+                .isEqualTo(1.0);
+    }
 }

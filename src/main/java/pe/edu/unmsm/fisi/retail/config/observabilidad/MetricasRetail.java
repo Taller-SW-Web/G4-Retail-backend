@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * Métricas de negocio de Retail ({@code specs/generales/observabilidad.md}, §3.2).
@@ -24,7 +25,22 @@ public final class MetricasRetail {
     public static final String EVENTOS_RECIBIDOS = "retail.eventos.recibidos";
     public static final String SEGURIDAD_RECHAZOS = "retail.seguridad.rechazos";
 
+    /** Motivos posibles de {@link #rechazoSeguridad(String)}. */
+    public static final List<String> MOTIVOS_RECHAZO =
+            List.of("token_invalido", "acceso_denegado", "limite", "pasarela", "usuario_bloqueado");
+
     private MetricasRetail() {
+    }
+
+    /**
+     * Registra los contadores de rechazo en 0 al arrancar. Sin esto, cada serie nace con su primer
+     * rechazo y {@code increase()} de Grafana no ve ese primer salto, así que la alerta
+     * {@code RetailAbusoSeguridad} no se dispara después de un despliegue.
+     */
+    public static void inicializarRechazos() {
+        MOTIVOS_RECHAZO.forEach(motivo -> Counter.builder(SEGURIDAD_RECHAZOS)
+                .description("Peticiones rechazadas por un control de seguridad")
+                .tag("motivo", motivo).register(registro()));
     }
 
     private static MeterRegistry registro() {

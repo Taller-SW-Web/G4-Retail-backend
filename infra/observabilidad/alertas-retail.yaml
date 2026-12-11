@@ -27,12 +27,12 @@ groups:
       - alert: RetailIncidenciasSinLlegarAG6
         expr: |
           max({__name__=~"retail_outbox_antiguedad.*",job=~"(.*/)?g4-retail-backend"}) > 300
-            or max({__name__=~"retail_outbox_fallidos.*",job=~"(.*/)?g4-retail-backend"}) > 0
+            or max(delta({__name__=~"retail_outbox_fallidos.*",job=~"(.*/)?g4-retail-backend"}[10m])) > 0
         for: 1m
         labels: { severidad: alta }
         annotations:
           summary: "Hay incidencias de inventario que no llegan a G6 (outbox)"
-          accion: "Avisar a G6 (Poma). El job reintenta cada 30 s; un FALLIDO se reencola a mano en RET_OUTBOX_EVENTO."
+          accion: "Avisar a G6 (Poma). El job reintenta cada 30 s. Un FALLIDO nuevo avisa durante 10 min; si G6 lo rechazó, el POS ya lo muestra «Rechazada por Inventario» (F12)."
 
       - alert: RetailAbusoSeguridad
         expr: |

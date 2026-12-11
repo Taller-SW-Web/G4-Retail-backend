@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -77,7 +78,7 @@ class OutboxDespachadorTest {
 
         assertThat(evento.getEstado()).isEqualTo(EstadoOutbox.FALLIDO);
         assertThat(evento.getIntentos()).isEqualTo(1);
-        verify(publicador).publishEvent(any(EventoOutboxFallido.class));
+        verify(publicador).publishEvent(argThat((Object e) -> e instanceof EventoOutboxFallido f && f.definitivo()));
     }
 
     @Test

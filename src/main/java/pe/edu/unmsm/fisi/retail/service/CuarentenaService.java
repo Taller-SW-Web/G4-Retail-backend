@@ -31,7 +31,7 @@ import java.util.UUID;
  *   {@code PENDIENTE_REPORTE} a {@code EN_CUARENTENA} con su {@code incidenciaInventoryId}.</li>
  * </ul>
  *
- * <p>La cuarentena activa son {@code PENDIENTE_REPORTE} y {@code EN_CUARENTENA}: la prenda queda
+ * <p>La cuarentena activa son {@code PENDIENTE_REPORTE}, {@code EN_CUARENTENA} y {@code RECHAZADA_INVENTARIO}: la prenda queda
  * bloqueada desde que se reporta, aunque G6 todavía no responda.</p>
  */
 @Slf4j
@@ -105,15 +105,48 @@ public class CuarentenaService {
     }
 
     /**
-     * Inventory rechazó el reporte de forma definitiva o se agotaron los intentos. La incidencia sigue
-     * en {@code PENDIENTE_REPORTE}, bloqueando la venta, hasta que se revise el evento {@code FALLIDO}.
+     * El reporte a Inventory quedó {@code FALLIDO} (CA-RF33-05).
+     *
+     * <ul>
+     *   <li>Rechazo definitivo de G6 (por ejemplo {@code 409 STOCK_INSUFICIENTE}): la incidencia pasa a
+     *   {@code RECHAZADA_INVENTARIO} con el motivo. Sigue bloqueando la venta y no entra en un acta.</li>
+     *   <li>Reintentos agotados (G6 caído): sigue en {@code PENDIENTE_REPORTE}; no es un rechazo.</li>
+     * </ul>
+     *
+     * <p>Nunca propaga un error al despachador del outbox.</p>
      */
     @EventListener
+    @Transactional
     public void alFallarEnvioAInventory(EventoOutboxFallido evento) {
-        if (evento.tipo() == TipoEventoOutbox.INCIDENCIA_INVENTARIO_REPORTADA) {
-            log.error("F12: el reporte de la incidencia {} a Inventory quedó FALLIDO tras {} intentos: {}",
-                    evento.agregadoId(), evento.intentos(), evento.motivo());
+        if (evento.tipo() != TipoEventoOutbox.INCIDENCIA_INVENTARIO_REPORTADA) {
+            return;
         }
+        log.error("F12: el reporte de la incidencia {} a Inventory quedó FALLIDO tras {} intentos: {}",
+                evento.agregadoId(), evento.intentos(), evento.motivo());
+        if (!evento.definitivo()) {
+            return;
+        }
+        try {
+            incidencias.findById(UUID.fromString(evento.agregadoId())).ifPresent(incidencia -> {
+                if (incidencia.getEstado() == EstadoIncidencia.PENDIENTE_REPORTE) {
+                    incidencia.setEstado(EstadoIncidencia.RECHAZADA_INVENTARIO);
+                    incidencia.setMotivoRechazo(recortar(evento.motivo()));
+                    incidencias.save(incidencia);
+                    log.warn("F12: Inventory rechazó la incidencia {}; queda RECHAZADA_INVENTARIO",
+                            incidencia.getIdIncidencia());
+                }
+            });
+        } catch (RuntimeException e) {
+            log.error("F12: no se pudo marcar como rechazada la incidencia {}: {}",
+                    evento.agregadoId(), e.getMessage());
+        }
+    }
+
+    private static String recortar(String motivo) {
+        if (motivo == null) {
+            return null;
+        }
+        return motivo.length() > 500 ? motivo.substring(0, 500) : motivo;
     }
 
     /** Tienda del perfil como código de sucursal ({@code TIENDA-...}), igual que en la incidencia. */
