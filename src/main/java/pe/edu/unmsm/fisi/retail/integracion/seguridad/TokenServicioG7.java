@@ -48,12 +48,14 @@ public class TokenServicioG7 {
     @Autowired
     public TokenServicioG7(
             @Value("${retail.integracion.g7.token-url:https://g7-auth-service.onrender.com/api/v1/auth/token}") String tokenUrl,
+            @Value("${retail.integracion.g7.apim-key:}") String claveApimG7,
             @Value("${retail.integracion.g7.client-id:modulo-retail}") String clientId,
             @Value("${retail.integracion.g7.client-secret:}") String clientSecret,
             @Value("${retail.integracion.g7.audience-ventas:api-ventas}") String audience,
             @Value("${retail.integracion.g7.timeout-ms:20000}") int timeoutMs) {
         this(RestClient.builder().baseUrl(tokenUrl).requestFactory(fabrica(timeoutMs))
-                        .requestInterceptor(CorrelacionSaliente.INSTANCIA).build(),
+                        .requestInterceptor(CorrelacionSaliente.INSTANCIA)
+                .requestInterceptor(new ClaveApimG7(claveApimG7)).build(),
                 clientId, clientSecret, audience, Clock.systemUTC());
     }
 

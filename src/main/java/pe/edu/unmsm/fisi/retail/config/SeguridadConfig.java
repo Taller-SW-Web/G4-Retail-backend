@@ -28,6 +28,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.client.RestTemplate;
+import pe.edu.unmsm.fisi.retail.integracion.seguridad.ClaveApimG7;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
@@ -68,6 +70,8 @@ public class SeguridadConfig {
     private final String jwksUri;
     private final String emisor;
     private final String audiencia;
+    /** Clave de suscripción del APIM de G7 para pedir el JWKS (contrato §4.1). Vacía: no se envía. */
+    private final String claveApimG7;
     private final ObjectMapper mapper;
 
     /**
@@ -81,13 +85,21 @@ public class SeguridadConfig {
             @Value("${retail.seguridad.jwks-uri:https://g7-auth-service.onrender.com/api/v1/auth/.well-known/jwks.json}") String jwksUri,
             @Value("${retail.seguridad.issuer:}") String emisor,
             @Value("${retail.seguridad.audience:}") String audiencia,
+            @Value("${retail.integracion.g7.apim-key:}") String claveApimG7,
             ObjectMapper mapper) {
         this.claveMock = claveMock;
         this.tokensDePruebaHabilitados = tokensDePruebaHabilitados;
         this.jwksUri = jwksUri;
         this.emisor = emisor == null ? "" : emisor.trim();
         this.audiencia = audiencia == null ? "" : audiencia.trim();
+        this.claveApimG7 = claveApimG7 == null ? "" : claveApimG7;
         this.mapper = mapper;
+    }
+
+    /** Sin clave del APIM de G7 (pruebas de emisor y audiencia). */
+    public SeguridadConfig(String claveMock, boolean tokensDePruebaHabilitados, String jwksUri,
+                           String emisor, String audiencia, ObjectMapper mapper) {
+        this(claveMock, tokensDePruebaHabilitados, jwksUri, emisor, audiencia, "", mapper);
     }
 
     /** Sin validacion de emisor ni audiencia (compatibilidad de las pruebas existentes). */
@@ -144,8 +156,10 @@ public class SeguridadConfig {
         if (rs256Decoder == null) {
             synchronized (this) {
                 if (rs256Decoder == null) {
+                    RestTemplate clienteJwks = new RestTemplate();
+                    clienteJwks.getInterceptors().add(new ClaveApimG7(claveApimG7));
                     NimbusJwtDecoder decodificador = NimbusJwtDecoder.withJwkSetUri(jwksUri)
-                            .jwsAlgorithm(SignatureAlgorithm.RS256).build();
+                            .jwsAlgorithm(SignatureAlgorithm.RS256).restOperations(clienteJwks).build();
                     decodificador.setJwtValidator(validadores());
                     rs256Decoder = decodificador;
                 }

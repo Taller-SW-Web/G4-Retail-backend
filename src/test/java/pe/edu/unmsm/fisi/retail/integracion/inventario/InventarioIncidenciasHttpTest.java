@@ -114,11 +114,11 @@ class InventarioIncidenciasHttpTest {
         InventarioIncidenciasConfig config = new InventarioIncidenciasConfig();
         String tokenUrl = "https://g7.example/api/v1/auth/token";
 
-        assertThat(config.inventarioIncidencias("g6", BASE, 1000, "TIENDA-MIRAFLORES=uuid", tokenUrl,
+        assertThat(config.inventarioIncidencias("g6", BASE, 1000, "TIENDA-MIRAFLORES=uuid", tokenUrl, "",
                 "modulo-retail", "secreto", "api-productos")).isInstanceOf(InventarioIncidenciasHttp.class);
-        assertThat(config.inventarioIncidencias("memoria", BASE, 1000, "", tokenUrl,
+        assertThat(config.inventarioIncidencias("memoria", BASE, 1000, "", tokenUrl, "",
                 "modulo-retail", "secreto", "api-productos")).isInstanceOf(InventarioIncidenciasEnMemoria.class);
-        assertThat(config.inventarioIncidencias("g6", "", 1000, "", tokenUrl,
+        assertThat(config.inventarioIncidencias("g6", "", 1000, "", tokenUrl, "",
                 "modulo-retail", "secreto", "api-productos")).isInstanceOf(InventarioIncidenciasEnMemoria.class);
     }
 
