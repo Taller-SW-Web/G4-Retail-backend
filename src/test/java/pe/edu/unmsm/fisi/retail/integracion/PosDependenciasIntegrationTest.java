@@ -137,7 +137,7 @@ class PosDependenciasIntegrationTest {
 
     @Test
     void g7SaturadoNoEntregaCredencialFicticia() {
-        var token = new TokenServicioG7(baseUrl() + "/token-saturado", "retail-prueba", "ficticio", "api-ventas", 1000);
+        var token = new TokenServicioG7(baseUrl() + "/token-saturado", "", "retail-prueba", "ficticio", "api-ventas", 1000);
         assertThatThrownBy(token::obtener).isInstanceOf(ServicioExternoNoDisponibleException.class)
                 .extracting("codigo").isEqualTo("SEGURIDAD_NO_DISPONIBLE");
     }
