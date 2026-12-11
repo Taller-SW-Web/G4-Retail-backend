@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import pe.edu.unmsm.fisi.retail.integracion.seguridad.ClaveApimG7;
 import pe.edu.unmsm.fisi.retail.integracion.seguridad.TokenServicioG7;
 import pe.edu.unmsm.fisi.retail.service.outbox.DestinoOutbox;
 
@@ -38,6 +39,7 @@ public class InventarioIncidenciasConfig {
             @Value("${retail.integracion.inventario.timeout-ms:10000}") int timeoutMs,
             @Value("${retail.integracion.inventario.ubicaciones:}") String ubicaciones,
             @Value("${retail.integracion.g7.token-url:https://g7-auth-service.onrender.com/api/v1/auth/token}") String tokenUrl,
+            @Value("${retail.integracion.g7.apim-key:}") String claveApimG7,
             @Value("${retail.integracion.g7.client-id:modulo-retail}") String clientId,
             @Value("${retail.integracion.g7.client-secret:}") String clientSecret,
             @Value("${retail.integracion.g7.audience-productos:api-productos}") String audiencia) {
@@ -52,7 +54,8 @@ public class InventarioIncidenciasConfig {
         fabrica.setConnectTimeout(Duration.ofMillis(timeoutMs));
         fabrica.setReadTimeout(Duration.ofMillis(timeoutMs));
         RestClient clienteToken = RestClient.builder().baseUrl(tokenUrl).requestFactory(fabrica)
-                .requestInterceptor(CorrelacionSaliente.INSTANCIA).build();
+                .requestInterceptor(CorrelacionSaliente.INSTANCIA)
+                .requestInterceptor(new ClaveApimG7(claveApimG7)).build();
         TokenServicioG7 token = new TokenServicioG7(clienteToken, clientId, clientSecret, audiencia, Clock.systemUTC());
 
         log.info("Incidencias F12 → Inventory real de G6: url={} audiencia={}", url, audiencia);
