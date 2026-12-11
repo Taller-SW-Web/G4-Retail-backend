@@ -2,6 +2,7 @@ package pe.edu.unmsm.fisi.retail.service;
 
 import pe.edu.unmsm.fisi.retail.config.gestionapi.CorrelacionSaliente;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -40,6 +41,8 @@ public class ClienteServiceG7 implements ClienteService {
 
     private final ClientesG7Http g7;
 
+    /** Constructor de producción: con dos constructores, Spring necesita saber cuál usar. */
+    @Autowired
     public ClienteServiceG7(
             @Value("${retail.integracion.g7.usuarios-url:https://g7-auth-service.onrender.com}") String url,
             @Value("${retail.integracion.g7.timeout-ms:20000}") int timeoutMs) {
