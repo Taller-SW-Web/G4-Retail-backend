@@ -218,6 +218,34 @@ class CuarentenaServiceTest {
         });
     }
 
+    @Test
+    @DisplayName("CA-RF33-05: un rechazo que llega cuando la incidencia ya no está pendiente no cambia su estado")
+    void rechazoNoCambiaUnaIncidenciaYaAceptada() {
+        IncidenciaInventario incidencia = incidencia(EstadoIncidencia.EN_CUARENTENA);
+        when(incidencias.findById(incidencia.getIdIncidencia())).thenReturn(Optional.of(incidencia));
+
+        servicio.alFallarEnvioAInventory(new EventoOutboxFallido(TipoEventoOutbox.INCIDENCIA_INVENTARIO_REPORTADA,
+                incidencia.getIdIncidencia().toString(), 1, "HTTP 409: STOCK_INSUFICIENTE", true));
+
+        assertThat(incidencia.getEstado()).isEqualTo(EstadoIncidencia.EN_CUARENTENA);
+        verify(incidencias, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("CA-RF33-05: el motivo se guarda recortado a 500 caracteres y un error no se propaga al outbox")
+    void motivoLargoYErrorAlGuardar() {
+        IncidenciaInventario incidencia = incidencia(EstadoIncidencia.PENDIENTE_REPORTE);
+        when(incidencias.findById(incidencia.getIdIncidencia())).thenReturn(Optional.of(incidencia));
+
+        servicio.alFallarEnvioAInventory(new EventoOutboxFallido(TipoEventoOutbox.INCIDENCIA_INVENTARIO_REPORTADA,
+                incidencia.getIdIncidencia().toString(), 1, "x".repeat(800), true));
+        assertThat(incidencia.getMotivoRechazo()).hasSize(500);
+
+        when(incidencias.findById(any())).thenThrow(new RuntimeException("BD caída"));
+        servicio.alFallarEnvioAInventory(new EventoOutboxFallido(TipoEventoOutbox.INCIDENCIA_INVENTARIO_REPORTADA,
+                UUID.randomUUID().toString(), 1, null, true));
+    }
+
     private static IncidenciaInventario incidencia(EstadoIncidencia estado) {
         return IncidenciaInventario.builder()
                 .idIncidencia(UUID.randomUUID())
