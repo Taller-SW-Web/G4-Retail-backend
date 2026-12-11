@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -145,5 +146,18 @@ class ClienteServiceG7Test {
         assertThat(ClienteServiceG7.celular("+51 987-654-321")).isEqualTo("+51987654321");
         assertThat(ClienteServiceG7.celular("987654321")).isEqualTo("+51987654321");
         assertThat(ClienteServiceG7.celular("12345")).isNull();
+    }
+
+    @Test
+    @DisplayName("Spring crea el servicio con modo=g7 (arranque en producción)")
+    void springLoInstanciaEnModoG7() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(ClienteServiceG7.class)
+                .withPropertyValues("retail.integracion.clientes.modo=g7",
+                        "retail.integracion.g7.usuarios-url=" + BASE)
+                .run(contexto -> {
+                    assertThat(contexto).hasNotFailed();
+                    assertThat(contexto).hasSingleBean(ClienteServiceG7.class);
+                });
     }
 }
