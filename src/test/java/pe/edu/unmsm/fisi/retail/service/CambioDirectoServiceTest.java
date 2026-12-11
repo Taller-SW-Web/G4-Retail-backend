@@ -133,6 +133,24 @@ class CambioDirectoServiceTest {
     }
 
     @Test
+    @DisplayName("Si Ventas rechaza el pedido pendiente en el reintento, queda RECHAZADO y no se vuelve a enviar")
+    void elJobDejaRechazadoElPedidoQueVentasRechaza() throws Exception {
+        String clave = UUID.randomUUID().toString();
+        when(pedidosCambio.enviar(any(), anyString()))
+                .thenReturn(new ResultadoPedidoCambio.NoDisponible("timeout"))
+                .thenReturn(new ResultadoPedidoCambio.Rechazado("FECHA_VENTA_FUERA_DE_RANGO", "Bad Request"));
+        mvc.perform(cambio(clave, "POLTEC-L-AZU", null)).andExpect(status().isCreated());
+
+        cambios.reintentarPedidosPendientes();
+        cambios.reintentarPedidosPendientes();
+
+        verify(pedidosCambio, times(2)).enviar(any(), org.mockito.ArgumentMatchers.eq(clave));
+        var solicitud = solicitudes.findByIdempotencyKey(clave).orElseThrow();
+        assertThat(solicitud.getEstadoInventario()).isEqualTo(EstadoInventarioCambio.RECHAZADO);
+        assertThat(solicitud.getIntentosEnvio()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("El pedido lleva el credito, el pedido de origen y la prenda devuelta, como acordo G5")
     void elPedidoLlevaElCreditoDelCambio() throws Exception {
         when(pedidosCambio.enviar(any(), anyString())).thenReturn(new ResultadoPedidoCambio.Confirmado("PED-2026-1", "PAGADO"));

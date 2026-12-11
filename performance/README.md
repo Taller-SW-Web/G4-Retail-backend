@@ -24,15 +24,21 @@ Los resúmenes quedan en `performance/resultados/`.
 
 ## En la nube (Railway o el APIM)
 
-Necesita el JWT de un vendedor real de G7 (copiarlo del `localStorage` del POS tras iniciar sesión).
-**Avisar antes a G5 y G6**: el catálogo y el carrito consultan sus APIs. En la nube se corre solo
-la prueba de carga y con menos usuarios.
+Necesita el JWT de un vendedor real de G7 (copiarlo del `localStorage` del POS tras iniciar sesión) y la
+clave de suscripción del APIM. Desde el 10/12 Railway directo responde 403 `PASARELA_REQUERIDA`, así que
+la prueba va por el gateway del APIM.
+
+Solo se prueban el catálogo y el escaneo (`RUTAS=catalogo,escaneo`), que salen de nuestra caché.
+`carritos/calcular` queda fuera porque llama a las promociones de G6 en cada petición, y G6 pidió que la
+prueba no los golpee.
 
 ```bash
 docker run --rm -v "$PWD/performance/k6:/scripts:ro" -v "$PWD/performance/resultados:/resultados" \
-  -e MODO=nube -e BASE_URL=https://g4-retail-backend-production.up.railway.app -e TOKEN="$TOKEN" \
-  grafana/k6:latest run --quiet --vus 20 --duration 3m /scripts/carga.js
+  -e MODO=nube -e BASE_URL=https://g4-retail-apim.azure-api.net -e TOKEN="$TOKEN" -e APIM_KEY="$APIM_KEY" \
+  -e RUTAS=catalogo,escaneo \
+  grafana/k6:latest run --quiet --vus 2 --duration 3m /scripts/carga.js
 ```
 
-A través del APIM se agrega `-e APIM_KEY=<clave>` y `BASE_URL` pasa a ser el gateway. Así se comprueba
-también el límite de 300 peticiones por minuto (las que sobran reciben 429).
+El APIM permite 300 peticiones por minuto por suscripción. Con 2 usuarios (unas 4 peticiones por segundo)
+se mide la latencia real sin tocar el límite. Con `--vus 10` se supera y las que sobran reciben 429: eso
+demuestra la protección del APIM, pero esa corrida no sirve para medir latencia.

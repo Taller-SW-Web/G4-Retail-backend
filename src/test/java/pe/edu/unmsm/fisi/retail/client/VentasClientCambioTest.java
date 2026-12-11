@@ -87,6 +87,19 @@ class VentasClientCambioTest {
     }
 
     @Test
+    @DisplayName("Ventas rechaza con 400 y su formato propio (codigo): queda Rechazado con ese codigo")
+    void rechazoConCodigoDeG5() {
+        servidor.expect(requestTo(URL))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"codigo\":\"FECHA_VENTA_FUERA_DE_RANGO\","
+                                + "\"mensaje\":\"fechaVenta no puede ser futura ni tener más de 72 horas\"}"));
+
+        ResultadoPedidoCambio resultado = cliente.crearPedidoCambio(pedido(), CLAVE);
+
+        assertThat(((ResultadoPedidoCambio.Rechazado) resultado).codigo()).isEqualTo("FECHA_VENTA_FUERA_DE_RANGO");
+    }
+
+    @Test
     @DisplayName("Ventas rechaza con 400 sin cuerpo JSON: el code queda RECHAZADO_POR_VENTAS")
     void rechazoSinCodigo() {
         servidor.expect(requestTo(URL))
