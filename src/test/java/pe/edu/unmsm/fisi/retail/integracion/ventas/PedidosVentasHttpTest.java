@@ -3,6 +3,9 @@ package pe.edu.unmsm.fisi.retail.integracion.ventas;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -12,6 +15,7 @@ import pe.edu.unmsm.fisi.retail.exception.ParametroInvalidoException;
 import pe.edu.unmsm.fisi.retail.exception.ServicioExternoNoDisponibleException;
 import pe.edu.unmsm.fisi.retail.integracion.seguridad.TokenServicioG7;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,14 +23,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 @DisplayName("PedidosVentasHttp — consulta de pedidos contra Ventas (G5)")
+@ExtendWith(OutputCaptureExtension.class)
 class PedidosVentasHttpTest {
 
     private static final String BASE = "https://g5-servicio-ventas.onrender.com";
@@ -238,5 +245,17 @@ class PedidosVentasHttpTest {
         assertThatThrownBy(() -> adaptador.buscarPorDocumento("72345678"))
                 .isInstanceOf(ServicioExternoNoDisponibleException.class)
                 .extracting("codigo").isEqualTo("VENTAS_NO_DISPONIBLE");
+    }
+
+    @Test
+    @DisplayName("SEG-5: si G5 no responde, el código de pedido se escribe en el log en una sola línea")
+    void caidaNoPermiteInyectarLineasEnElLog(CapturedOutput salida) {
+        servidor.expect(anything()).andRespond(withException(new IOException("sin respuesta")));
+
+        assertThatThrownBy(() -> adaptador.consultar("PED-1\nLINEA FALSA"))
+                .isInstanceOf(ServicioExternoNoDisponibleException.class);
+
+        assertThat(salida.getOut()).contains("PED-1\\nLINEA FALSA");
+        assertThat(salida.getOut()).doesNotContain("PED-1\nLINEA FALSA");
     }
 }
