@@ -3,7 +3,7 @@
 // Objetivo (specs/generales/observabilidad.md §4): p95 < 500 ms y errores < 1 %.
 import http from 'k6/http';
 import { check, sleep, group } from 'k6';
-import { BASE, LECTURAS, cabeceras, resumen } from './comun.js';
+import { BASE, LECTURAS, cabeceras, resumen, umbralesPorRuta } from './comun.js';
 
 export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
@@ -17,8 +17,7 @@ export const options = {
   thresholds: {
     http_req_duration: ['p(95)<500'],
     http_req_failed: ['rate<0.01'],
-    'http_req_duration{nombre:carrito}': ['p(95)<500'],
-    'http_req_duration{nombre:catalogo}': ['p(95)<800'],
+    ...umbralesPorRuta({ carrito: 500, catalogo: 800 }),
   },
 };
 

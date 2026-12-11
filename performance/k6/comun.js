@@ -4,7 +4,11 @@
 //   MODO=local (por defecto): backend en Docker con perfil local,mock y PostgreSQL. El token HS256 se firma
 //     con la clave de desarrollo que ya está en application.properties (no es un secreto real; en la nube
 //     esa clave se rechaza).
-//   MODO=nube: BASE_URL de Railway o del APIM y TOKEN real de un vendedor de G7 (por variable, nunca en el repo).
+//   MODO=nube: BASE_URL del APIM y TOKEN real de un vendedor de G7 (por variable, nunca en el repo).
+//
+// RUTAS: nombres de LECTURAS a usar, separados por comas (por defecto, todas). En la nube se usa
+//   RUTAS=catalogo,escaneo: carritos/calcular llama a las promociones de G6 en cada petición y G6 pidió
+//   que la prueba no los golpee; el catálogo y el escaneo salen de nuestra caché.
 import crypto from 'k6/crypto';
 import encoding from 'k6/encoding';
 
@@ -35,13 +39,28 @@ export function cabeceras() {
 }
 
 /** Rutas de lectura propias de Retail: no crean nada en G5 ni en G6. */
-export const LECTURAS = [
+const TODAS = [
   { nombre: 'perfil', metodo: 'GET', ruta: '/api/v1/retail/perfil' },
   { nombre: 'catalogo', metodo: 'GET', ruta: '/api/v1/retail/catalogo?page=0&size=20' },
   { nombre: 'escaneo', metodo: 'GET', ruta: `/api/v1/retail/catalogo/codigo-barras/${BARCODE}` },
   { nombre: 'carrito', metodo: 'POST', ruta: '/api/v1/retail/carritos/calcular',
     cuerpo: JSON.stringify({ items: [{ sku: SKU, cantidad: 2 }] }) },
 ];
+
+const RUTAS = (__ENV.RUTAS || '').split(',').map((r) => r.trim()).filter(Boolean);
+const DESCONOCIDAS = RUTAS.filter((r) => !TODAS.some((e) => e.nombre === r));
+if (DESCONOCIDAS.length) {
+  throw new Error(`RUTAS desconocidas: ${DESCONOCIDAS.join(', ')}. Válidas: ${TODAS.map((e) => e.nombre).join(', ')}`);
+}
+
+/** Las rutas que recorre la prueba: todas, o solo las de RUTAS. */
+export const LECTURAS = RUTAS.length ? TODAS.filter((e) => RUTAS.includes(e.nombre)) : TODAS;
+
+/** Umbral de p95 por ruta, solo para las rutas que se prueban. */
+export function umbralesPorRuta(limites) {
+  return Object.fromEntries(LECTURAS.filter((e) => limites[e.nombre])
+    .map((e) => [`http_req_duration{nombre:${e.nombre}}`, [`p(95)<${limites[e.nombre]}`]]));
+}
 
 /** Resumen en texto plano y JSON para el informe (performance/resultados/<prueba>-<fecha>.*). */
 export function resumen(nombre, datos) {

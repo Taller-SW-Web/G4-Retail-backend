@@ -322,7 +322,8 @@ public class CambioServiceImpl implements CambioService {
                 solicitud.setRespuesta(serializar(conPedido(anterior, confirmado.pedidoId())));
                 confirmados++;
             } else if (resultado instanceof ResultadoPedidoCambio.Rechazado rechazo) {
-                // No se reintenta a ciegas: queda PENDIENTE para revision, con el motivo en el log.
+                // Rechazo definitivo (spec F9): no se reintenta; queda RECHAZADO para regularizarlo con G5.
+                solicitud.setEstadoInventario(EstadoInventarioCambio.RECHAZADO);
                 log.error("Ventas rechazo el pedido pendiente del cambio {}: {} {}",
                         solicitud.getNumeroConstancia(), rechazo.codigo(), rechazo.detalle());
             }
