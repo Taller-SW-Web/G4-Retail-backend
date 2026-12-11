@@ -29,6 +29,7 @@ public class MetricasOutbox {
     MetricasOutbox(OutboxEventoRepository repositorio, MeterRegistry registro, Clock reloj) {
         this.repositorio = repositorio;
         this.reloj = reloj;
+        MetricasRetail.inicializarRechazos();
         Gauge.builder("retail.outbox.pendientes", this, m -> m.contar(EstadoOutbox.PENDIENTE))
                 .description("Eventos del outbox en PENDIENTE").register(registro);
         Gauge.builder("retail.outbox.fallidos", this, m -> m.contar(EstadoOutbox.FALLIDO))

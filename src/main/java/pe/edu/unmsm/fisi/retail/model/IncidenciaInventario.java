@@ -28,8 +28,9 @@ import java.util.UUID;
  *
  * <p>El mapeo sigue {@code diseño/schema-s14-f12.sql} de G4-Retail-specs. En la nube el backend arranca
  * con {@code ddl-auto=validate}: si el DDL cambia un nombre o un tipo, esta clase debe cambiar igual.
- * Las columnas {@code intentos_reporte} y {@code ultimo_error_reporte} del DDL no se mapean: los
- * reintentos hacia G6 los lleva {@code RET_OUTBOX_EVENTO} (contrato §2.9).</p>
+ * La columna {@code intentos_reporte} del DDL no se mapea: los reintentos hacia G6 los lleva
+ * {@code RET_OUTBOX_EVENTO} (contrato §2.9). {@code ultimo_error_reporte} guarda el motivo con que G6 rechazó
+ * el reporte ({@link #motivoRechazo}, CA-RF33-05).</p>
  *
  * <p>El acta de merma (RF-34) liquida la incidencia con {@link #actaId} y la pasa a
  * {@link EstadoIncidencia#DERIVADO_ALMACEN} o {@link EstadoIncidencia#BAJA_DEFINITIVA}.</p>
@@ -85,6 +86,10 @@ public class IncidenciaInventario {
     /** {@code Idempotency-Key} del {@code POST /incidencias}: un reintento no duplica el reporte. */
     @Column(name = "idempotency_key", length = 64, unique = true)
     private String idempotencyKey;
+
+    /** Motivo con que Inventory (G6) rechazó el reporte; solo en {@code RECHAZADA_INVENTARIO} (CA-RF33-05). */
+    @Column(name = "ultimo_error_reporte", columnDefinition = "text")
+    private String motivoRechazo;
 
     /** {@code incidencia_id} que devuelve Inventory al aceptar el reporte. Nulo en {@code PENDIENTE_REPORTE}. */
     @Column(name = "incidencia_inventory_id", columnDefinition = "text")
