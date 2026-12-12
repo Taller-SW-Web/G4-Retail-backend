@@ -32,11 +32,15 @@ public class AuthService {
     private final PersonalTiendaRepository personalTiendaRepository;
     /** Tienda donde queda quien entra por primera vez con rol {@code VENDEDOR}. Vacia: sin alta automatica. */
     private final String tiendaAlta;
+    /** Primer supervisor de la tienda, definido al instalar el sistema (RF-02). Los demas se nombran en el POS. */
+    private final UUID supervisorInicial;
 
     public AuthService(PersonalTiendaRepository personalTiendaRepository,
-                       @Value("${retail.personal.tienda-alta:}") String tiendaAlta) {
+                       @Value("${retail.personal.tienda-alta:}") String tiendaAlta,
+                       @Value("${retail.personal.supervisor-inicial:}") String supervisorInicial) {
         this.personalTiendaRepository = personalTiendaRepository;
         this.tiendaAlta = tiendaAlta == null ? "" : tiendaAlta.trim();
+        this.supervisorInicial = leerUsuario(supervisorInicial);
     }
 
     /**
@@ -65,7 +69,7 @@ public class AuthService {
     public PerfilResponse obtenerPerfilAlIngresar(UUID usuarioId, boolean esVendedorG7) {
         Optional<PersonalTienda> activo = personalTiendaRepository.findByUsuarioIdAndActivoTrue(usuarioId);
         if (activo.isPresent()) {
-            return PerfilResponse.desde(activo.get());
+            return PerfilResponse.desde(conPerfilInicial(activo.get()));
         }
         if (!esVendedorG7 || tiendaAlta.isEmpty() || personalTiendaRepository.existsByUsuarioId(usuarioId)) {
             throw sinTienda();
@@ -75,7 +79,7 @@ public class AuthService {
                     .usuarioId(usuarioId)
                     .tiendaId(tiendaAlta)
                     .codigoVendedor(codigoPara(usuarioId))
-                    .perfilTienda(PerfilTienda.VENDEDOR)
+                    .perfilTienda(usuarioId.equals(supervisorInicial) ? PerfilTienda.SUPERVISOR : PerfilTienda.VENDEDOR)
                     .activo(true)
                     .build());
             log.info("Vendedor de Seguridad (G7) registrado en la tienda: usuario={} codigo={}",
@@ -84,6 +88,27 @@ public class AuthService {
         } catch (DataIntegrityViolationException e) {
             return PerfilResponse.desde(personalTiendaRepository.findByUsuarioIdAndActivoTrue(usuarioId)
                     .orElseThrow(AuthService::sinTienda));
+        }
+    }
+
+    private PersonalTienda conPerfilInicial(PersonalTienda personal) {
+        if (!personal.getUsuarioId().equals(supervisorInicial) || personal.getPerfilTienda() == PerfilTienda.SUPERVISOR) {
+            return personal;
+        }
+        personal.setPerfilTienda(PerfilTienda.SUPERVISOR);
+        log.info("Supervisor inicial de la tienda habilitado: codigo={}", personal.getCodigoVendedor());
+        return personalTiendaRepository.saveAndFlush(personal);
+    }
+
+    private static UUID leerUsuario(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(valor.trim());
+        } catch (IllegalArgumentException e) {
+            log.warn("RETAIL_PERSONAL_SUPERVISOR_INICIAL no es un UUID: se ignora");
+            return null;
         }
     }
 
