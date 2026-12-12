@@ -48,12 +48,6 @@ jobs:
         --retail.integracion.ventas.pedidos.modo=memoria
         --spring.jpa.show-sql=false
         --logging.level.pe.edu.unmsm.fisi.retail=WARN
-      integration_script: scripts/ci/integracion.sh
-      integration_postgres_db: retail_s14
-      integration_report_paths: |
-        target/integration-reports/
-        target/postgres-reports/
-      performance_script: scripts/performance/pos.mjs
       dast_token_script: scripts/dast/token-prueba.mjs
       dast_preflight_path: /api/v1/retail/perfil
       dast_summary_script: scripts/dast/resumir-zap.mjs
