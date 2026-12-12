@@ -15,6 +15,7 @@ import pe.edu.unmsm.fisi.retail.client.dto.VentasPedidoResponse;
 import pe.edu.unmsm.fisi.retail.dto.SincronizacionOfflineRequest.VentaOffline;
 import pe.edu.unmsm.fisi.retail.exception.ReglaNegocioException;
 import pe.edu.unmsm.fisi.retail.exception.ServicioExternoNoDisponibleException;
+import pe.edu.unmsm.fisi.retail.integracion.productos.ProductosPort;
 import pe.edu.unmsm.fisi.retail.integracion.seguridad.TokenServicioG7;
 import pe.edu.unmsm.fisi.retail.service.CodigosSucursal;
 
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 /** RF-28: exige confirmación real. No usa el fallback a pedidos en memoria de F5. */
 @Slf4j
@@ -31,13 +33,15 @@ public class ContingenciaVentasHttp implements ContingenciaVentasPort {
     private final RestClient http;
     private final TokenServicioG7 token;
     private final CodigosSucursal codigosSucursal;
+    private final ProductosPort productos;
 
     @Autowired
     public ContingenciaVentasHttp(
             @Value("${retail.integracion.ventas.url:https://g5-api-gateway.onrender.com}") String base,
             @Value("${retail.integracion.ventas.timeout-ms:3500}") int timeout,
             TokenServicioG7 token,
-            CodigosSucursal codigosSucursal) {
+            CodigosSucursal codigosSucursal,
+            ProductosPort productos) {
         SimpleClientHttpRequestFactory fabrica = new SimpleClientHttpRequestFactory();
         fabrica.setConnectTimeout(Duration.ofMillis(timeout));
         fabrica.setReadTimeout(Duration.ofMillis(timeout));
@@ -45,13 +49,16 @@ public class ContingenciaVentasHttp implements ContingenciaVentasPort {
                 .requestInterceptor(CorrelacionSaliente.INSTANCIA).build();
         this.token = token;
         this.codigosSucursal = codigosSucursal;
+        this.productos = productos;
     }
 
     /** Constructor para tests que permite inyectar un RestClient simulado. */
-    ContingenciaVentasHttp(RestClient http, TokenServicioG7 token, CodigosSucursal codigosSucursal) {
+    ContingenciaVentasHttp(RestClient http, TokenServicioG7 token, CodigosSucursal codigosSucursal,
+                           ProductosPort productos) {
         this.http = http;
         this.token = token;
         this.codigosSucursal = codigosSucursal;
+        this.productos = productos;
     }
 
     @Override
@@ -71,9 +78,13 @@ public class ContingenciaVentasHttp implements ContingenciaVentasPort {
                 "contingencia@retail.g4"
         );
 
+        // Id real del producto en G6, como en F5 (contrato §5.5).
+        Map<String, String> ids = productos.productosDeSkus(
+                v.items().stream().map(it -> it.sku()).toList());
+
         List<VentasCrearPedidoRequest.Item> items = v.items().stream()
                 .map(it -> new VentasCrearPedidoRequest.Item(
-                        "PROD-" + it.sku(),
+                        ids.getOrDefault(it.sku(), "PROD-" + it.sku()),
                         it.sku(),
                         "Prenda offline SKU " + it.sku(),
                         it.cantidad(),

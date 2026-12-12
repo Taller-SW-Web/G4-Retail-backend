@@ -39,7 +39,8 @@ class ContingenciaVentasHttpTest {
         TokenServicioG7 token = mock(TokenServicioG7.class);
         when(token.configurado()).thenReturn(true);
         when(token.obtener()).thenReturn("token-de-servicio");
-        adaptador = new ContingenciaVentasHttp(builder.build(), token, new CodigosSucursal(""));
+        adaptador = new ContingenciaVentasHttp(builder.build(), token, new CodigosSucursal(""),
+                mock(pe.edu.unmsm.fisi.retail.integracion.productos.ProductosPort.class));
     }
 
     @Test

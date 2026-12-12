@@ -4,11 +4,17 @@ import pe.edu.unmsm.fisi.retail.integracion.productos.dto.DisponibilidadComercia
 import pe.edu.unmsm.fisi.retail.integracion.productos.dto.FiltroCatalogo;
 import pe.edu.unmsm.fisi.retail.integracion.productos.dto.PaginaProductos;
 import pe.edu.unmsm.fisi.retail.integracion.productos.dto.Precio;
+import pe.edu.unmsm.fisi.retail.integracion.productos.dto.ProductoComercial;
 import pe.edu.unmsm.fisi.retail.integracion.productos.dto.VarianteComercial;
+import org.slf4j.LoggerFactory;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Puerto hacia el modulo Productos y Ofertas (G6).
@@ -90,6 +96,33 @@ public interface ProductosPort {
         Map<String, List<VarianteComercial>> resultado = new java.util.LinkedHashMap<>();
         for (String id : productoIds) {
             resultado.computeIfAbsent(id, this::listarVariantes);
+        }
+        return resultado;
+    }
+
+    /**
+     * Id de producto de cada SKU para los pedidos que se envían a Ventas (contrato §5.5). Marketplace lo
+     * usa en la recompra. G6 no publica una búsqueda de SKU a producto, así que se recorre el catálogo
+     * (en caché). El SKU que no se encuentra no aparece; si G6 falla, se devuelve lo hallado hasta ahí,
+     * porque este dato nunca debe impedir un cobro.
+     */
+    default Map<String, String> productosDeSkus(Collection<String> skus) {
+        Set<String> pendientes = new HashSet<>(skus);
+        Map<String, String> resultado = new HashMap<>();
+        try {
+            PaginaProductos pagina;
+            int numero = 1;
+            do {
+                pagina = listarProductos(new FiltroCatalogo(null, null, null, numero, 100));
+                variantesDe(pagina.items().stream().map(ProductoComercial::productId).toList())
+                        .forEach((productoId, variantes) -> variantes.stream()
+                                .map(VarianteComercial::sku)
+                                .filter(pendientes::remove)
+                                .forEach(sku -> resultado.put(sku, productoId)));
+            } while (!pendientes.isEmpty() && !pagina.items().isEmpty() && numero++ * 100L < pagina.total());
+        } catch (RuntimeException e) {
+            LoggerFactory.getLogger(ProductosPort.class)
+                    .warn("Sin el id de producto de {} para el pedido: {}", pendientes, e.getMessage());
         }
         return resultado;
     }

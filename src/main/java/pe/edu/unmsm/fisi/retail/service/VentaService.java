@@ -641,9 +641,13 @@ public class VentaService {
                 "mostrador@retail.g4"
         );
 
+        // Id real del producto en G6: Marketplace lo necesita para la recompra (contrato §5.5).
+        Map<String, String> productos = productosPort == null ? Map.of()
+                : productosPort.productosDeSkus(request.items().stream().map(VentaRequest.ItemVentaDto::sku).toList());
+
         List<VentasCrearPedidoRequest.Item> items = request.items().stream()
                 .map(it -> new VentasCrearPedidoRequest.Item(
-                        "PROD-" + it.sku(),
+                        productos.getOrDefault(it.sku(), "PROD-" + it.sku()),
                         it.sku(),
                         "Prenda deportiva SKU " + it.sku(),
                         it.cantidad(),
