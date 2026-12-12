@@ -138,6 +138,7 @@ public class CarritoService {
 
         List<CalculoCarritoResponse.LineaCalculoDto> lineas = new ArrayList<>();
         BigDecimal repartido = BigDecimal.ZERO;
+        BigDecimal descuentoAplicado = BigDecimal.ZERO;
         for (int i = 0; i < request.items().size(); i++) {
             var item = request.items().get(i);
             BigDecimal lineaSubtotal = subtotales.get(i);
@@ -148,6 +149,8 @@ public class CarritoService {
                         ? descuentoTotal.subtract(repartido)
                         : descuentoTotal.multiply(lineaSubtotal).divide(subtotalBruto, 2, RoundingMode.HALF_UP);
                 repartido = repartido.add(descuentoLinea);
+                descuentoLinea = ajustarPorUnidad(lineaSubtotal, descuentoLinea, item.cantidad());
+                descuentoAplicado = descuentoAplicado.add(descuentoLinea);
             }
             lineas.add(new CalculoCarritoResponse.LineaCalculoDto(
                     item.sku(),
@@ -159,6 +162,7 @@ public class CarritoService {
             ));
         }
 
+        descuentoTotal = descuentoAplicado;
         BigDecimal totalPagar = subtotalBruto.subtract(descuentoTotal).setScale(2, RoundingMode.HALF_UP);
         BigDecimal baseImponible = totalPagar.divide(FACTOR_BASE_IMPONIBLE, 2, RoundingMode.HALF_UP);
         BigDecimal montoIgv = totalPagar.subtract(baseImponible).setScale(2, RoundingMode.HALF_UP);
@@ -179,6 +183,18 @@ public class CarritoService {
                 evaluacionId,
                 advertencias
         );
+    }
+
+    /**
+     * Ajusta el descuento de la línea para que cada unidad tenga un precio exacto en céntimos (RF-11).
+     *
+     * <p>La boleta y el pedido de Ventas (G5) llevan el precio por unidad. Sin este ajuste, 2 prendas
+     * por S/ 135.83 no tienen precio unitario y la venta se rechazaba. El céntimo va a favor del cliente.</p>
+     */
+    private static BigDecimal ajustarPorUnidad(BigDecimal subtotal, BigDecimal descuento, int cantidad) {
+        BigDecimal unidades = BigDecimal.valueOf(cantidad);
+        BigDecimal unitario = subtotal.subtract(descuento).divide(unidades, 2, RoundingMode.DOWN);
+        return subtotal.subtract(unitario.multiply(unidades)).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Consulta el motor de promociones; si no responde, la venta sigue sin descuento (RF-11). */
