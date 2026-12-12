@@ -162,6 +162,32 @@ class ProductosHttpTest {
     }
 
     @Test
+    @DisplayName("Un producto simple (tiene_variantes=false) se vende con su sku_base como única variante")
+    void productoSimpleConSkuBase() {
+        servidor.expect(requestTo(BASE + "/productos/PROD-SIMPLE?canal=RETAIL"))
+                .andRespond(withSuccess("""
+                        {"product_id":"PROD-SIMPLE","name":"Adidas Messi Club","tiene_variantes":false,
+                         "sku_base":"ADI-MESSI-JI8291-05","variants":[]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<VarianteComercial> variantes = adaptador.listarVariantes("PROD-SIMPLE");
+
+        assertThat(variantes).extracting(VarianteComercial::sku).containsExactly("ADI-MESSI-JI8291-05");
+        assertThat(variantes.get(0).atributo("Talla")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Un producto con variantes ignora sku_base y no inventa una variante si llegan vacías")
+    void productoConVariantesSinSkuBase() {
+        servidor.expect(requestTo(BASE + "/productos/PROD-VAR?canal=RETAIL"))
+                .andRespond(withSuccess("""
+                        {"product_id":"PROD-VAR","tiene_variantes":true,"sku_base":"NO-USAR","variants":[]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(adaptador.listarVariantes("PROD-VAR")).isEmpty();
+    }
+
+    @Test
     @DisplayName("Un producto que no está activo en el canal (404) no tiene variantes vendibles")
     void variantesDeProductoNoVisible() {
         servidor.expect(requestTo(BASE + "/productos/PROD-404?canal=RETAIL"))

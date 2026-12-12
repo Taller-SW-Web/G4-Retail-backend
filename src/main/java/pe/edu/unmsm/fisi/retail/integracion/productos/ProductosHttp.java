@@ -146,7 +146,7 @@ public class ProductosHttp implements ProductosPort {
                 }
                 throw e;
             }
-            return detalle == null || detalle.variants() == null ? List.<VarianteComercial>of() : List.copyOf(detalle.variants());
+            return detalle == null ? List.<VarianteComercial>of() : detalle.vendibles();
         }));
     }
 
@@ -431,9 +431,28 @@ public class ProductosHttp implements ProductosPort {
     private record EnCache<T>(T valor, Instant venceEn) {
     }
 
-    /** {@code ProductoDetalleComercial} de G6; Retail solo usa sus {@code variants}. */
+    /**
+     * {@code ProductoDetalleComercial} de G6.
+     *
+     * <p>Un producto simple ({@code tiene_variantes=false}, por ejemplo un balón) no trae {@code variants}:
+     * su SKU vendible llega en {@code sku_base}. Sin leerlo, el producto quedaba sin SKU y el POS lo mostraba
+     * agotado y sin precio (G6, 12/12).</p>
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record DetalleProducto(@JsonProperty("variants") List<VarianteComercial> variants) {
+    record DetalleProducto(@JsonProperty("variants") List<VarianteComercial> variants,
+                           @JsonProperty("tiene_variantes") Boolean tieneVariantes,
+                           @JsonProperty("sku_base") String skuBase) {
+
+        /** Variantes vendibles: las de G6 o, en un producto simple, una sola con su {@code sku_base}. */
+        List<VarianteComercial> vendibles() {
+            if (variants != null && !variants.isEmpty()) {
+                return List.copyOf(variants);
+            }
+            if (!Boolean.TRUE.equals(tieneVariantes) && skuBase != null && !skuBase.isBlank()) {
+                return List.of(new VarianteComercial(null, skuBase.trim(), List.of(), List.of(), List.of()));
+            }
+            return List.of();
+        }
     }
 
     /** {@code ResolverCodigoBarrasResponse} de G6. */
