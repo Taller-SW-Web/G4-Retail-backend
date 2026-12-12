@@ -43,7 +43,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void crearServicio() {
-        authService = new AuthService(personalTiendaRepository, TIENDA);
+        authService = new AuthService(personalTiendaRepository, TIENDA, "");
     }
 
     @Test
@@ -125,7 +125,7 @@ class AuthServiceTest {
     void altaApagada() {
         when(personalTiendaRepository.findByUsuarioIdAndActivoTrue(USUARIO)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> new AuthService(personalTiendaRepository, "")
+        assertThatThrownBy(() -> new AuthService(personalTiendaRepository, "", "")
                 .obtenerPerfilAlIngresar(USUARIO, true)).isInstanceOf(AccesoDenegadoException.class);
         verify(personalTiendaRepository, never()).saveAndFlush(any());
     }
@@ -138,6 +138,35 @@ class AuthServiceTest {
         when(personalTiendaRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("usuario_id"));
 
         assertThat(authService.obtenerPerfilAlIngresar(USUARIO, true).codigoVendedor()).isEqualTo("VEN-BBBBBB");
+    }
+
+    @Test
+    @DisplayName("El supervisor inicial de la instalacion entra como SUPERVISOR, sea nuevo o ya registrado (RF-02)")
+    void supervisorInicial() {
+        AuthService conInicial = new AuthService(personalTiendaRepository, TIENDA, " " + USUARIO + " ");
+        when(personalTiendaRepository.findByUsuarioIdAndActivoTrue(USUARIO))
+                .thenReturn(Optional.of(personal("VEN-002", PerfilTienda.VENDEDOR)), Optional.empty());
+        when(personalTiendaRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        PerfilResponse registrado = conInicial.obtenerPerfilAlIngresar(USUARIO, true);
+        PerfilResponse nuevo = conInicial.obtenerPerfilAlIngresar(USUARIO, true);
+
+        assertThat(registrado.perfilTienda()).isEqualTo("SUPERVISOR");
+        assertThat(registrado.codigoVendedor()).isEqualTo("VEN-002");
+        assertThat(nuevo.perfilTienda()).isEqualTo("SUPERVISOR");
+    }
+
+    @Test
+    @DisplayName("El supervisor inicial no cambia el perfil de los demas, y un valor invalido se ignora")
+    void supervisorInicialNoAfectaAOtros() {
+        when(personalTiendaRepository.findByUsuarioIdAndActivoTrue(USUARIO))
+                .thenReturn(Optional.of(personal("VEN-001", PerfilTienda.VENDEDOR)));
+
+        assertThat(new AuthService(personalTiendaRepository, TIENDA, UUID.randomUUID().toString())
+                .obtenerPerfilAlIngresar(USUARIO, true).perfilTienda()).isEqualTo("VENDEDOR");
+        assertThat(new AuthService(personalTiendaRepository, TIENDA, "no-es-uuid")
+                .obtenerPerfilAlIngresar(USUARIO, true).perfilTienda()).isEqualTo("VENDEDOR");
+        verify(personalTiendaRepository, never()).saveAndFlush(any());
     }
 
     private PersonalTienda personal(String codigo, PerfilTienda perfil) {

@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import pe.edu.unmsm.fisi.retail.model.PersonalTienda;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +22,9 @@ public interface PersonalTiendaRepository extends JpaRepository<PersonalTienda, 
 
     /** Perfil activo del usuario en una tienda concreta. */
     Optional<PersonalTienda> findByUsuarioIdAndTiendaIdAndActivoTrue(UUID usuarioId, String tiendaId);
+
+    /** Personal activo de la tienda, primero quien se registro hace menos. */
+    List<PersonalTienda> findByTiendaIdAndActivoTrueOrderByCreatedAtDesc(String tiendaId);
 
     /** Comprueba si ya existe un registro de personal para el usuarioId indicado. */
     boolean existsByUsuarioId(UUID usuarioId);
