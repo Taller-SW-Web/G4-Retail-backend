@@ -1,11 +1,12 @@
 package pe.edu.unmsm.fisi.retail.service;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import pe.edu.unmsm.fisi.retail.dto.PerfilResponse;
 import pe.edu.unmsm.fisi.retail.exception.AccesoDenegadoException;
 import pe.edu.unmsm.fisi.retail.model.PerfilTienda;
@@ -18,6 +19,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -36,8 +39,12 @@ class AuthServiceTest {
     @Mock
     private PersonalTiendaRepository personalTiendaRepository;
 
-    @InjectMocks
     private AuthService authService;
+
+    @BeforeEach
+    void crearServicio() {
+        authService = new AuthService(personalTiendaRepository, TIENDA);
+    }
 
     @Test
     @DisplayName("Devuelve el perfil del vendedor con la forma del contrato")
@@ -85,6 +92,52 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.obtenerPerfil(USUARIO))
                 .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    @DisplayName("Un VENDEDOR de G7 sin registro queda dado de alta en la tienda al entrar (RF-01)")
+    void vendedorNuevoQuedaRegistrado() {
+        when(personalTiendaRepository.findByUsuarioIdAndActivoTrue(USUARIO)).thenReturn(Optional.empty());
+        when(personalTiendaRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        PerfilResponse perfil = authService.obtenerPerfilAlIngresar(USUARIO, true);
+
+        assertThat(perfil.codigoVendedor()).isEqualTo("VEN-BBBBBB");
+        assertThat(perfil.perfilTienda()).isEqualTo("VENDEDOR");
+        assertThat(perfil.tiendaId()).isEqualTo(TIENDA);
+    }
+
+    @Test
+    @DisplayName("Sin el rol VENDEDOR, o dado de baja en la tienda, no se registra a nadie")
+    void clienteOBajaNoEntran() {
+        when(personalTiendaRepository.findByUsuarioIdAndActivoTrue(USUARIO)).thenReturn(Optional.empty());
+        when(personalTiendaRepository.existsByUsuarioId(USUARIO)).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.obtenerPerfilAlIngresar(USUARIO, false))
+                .isInstanceOf(AccesoDenegadoException.class);
+        assertThatThrownBy(() -> authService.obtenerPerfilAlIngresar(USUARIO, true))
+                .isInstanceOf(AccesoDenegadoException.class);
+        verify(personalTiendaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("Con la tienda de alta vacia no hay alta automatica")
+    void altaApagada() {
+        when(personalTiendaRepository.findByUsuarioIdAndActivoTrue(USUARIO)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> new AuthService(personalTiendaRepository, "")
+                .obtenerPerfilAlIngresar(USUARIO, true)).isInstanceOf(AccesoDenegadoException.class);
+        verify(personalTiendaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("Dos ingresos a la vez dejan un solo registro")
+    void dosIngresosALaVez() {
+        when(personalTiendaRepository.findByUsuarioIdAndActivoTrue(USUARIO)).thenReturn(Optional.empty(),
+                Optional.of(personal("VEN-BBBBBB", PerfilTienda.VENDEDOR)));
+        when(personalTiendaRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("usuario_id"));
+
+        assertThat(authService.obtenerPerfilAlIngresar(USUARIO, true).codigoVendedor()).isEqualTo("VEN-BBBBBB");
     }
 
     private PersonalTienda personal(String codigo, PerfilTienda perfil) {

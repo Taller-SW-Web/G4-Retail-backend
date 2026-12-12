@@ -35,7 +35,12 @@ public class AuthController {
      */
     @GetMapping("/perfil")
     public PerfilResponse obtenerPerfil(@AuthenticationPrincipal Jwt token) {
-        return authService.obtenerPerfil(usuarioDelToken(token));
+        return authService.obtenerPerfilAlIngresar(usuarioDelToken(token), esVendedor(token));
+    }
+
+    /** El claim {@code roles} lo firma Seguridad (G7); sin el, la persona no es personal de tienda. */
+    private static boolean esVendedor(Jwt token) {
+        return token.getClaim("roles") instanceof java.util.Collection<?> roles && roles.contains("VENDEDOR");
     }
 
     /**
