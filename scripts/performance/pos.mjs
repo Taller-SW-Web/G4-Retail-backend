@@ -42,6 +42,10 @@ export function configuracion(env) {
     maxRpm: entero('PERF_MAX_RPM', modo === 'externo' ? 240 : 120, 1, 300),
     vendedorMaxRpm: entero('PERF_VENDOR_MAX_RPM', 120, 1, 300),
     timeoutMs: entero('PERF_TIMEOUT_MS', 5000, 100, 30000),
+    p95CatalogoMs: entero('PERF_P95_MS_CATALOGO', 800, 50, 5000),
+    p95EscaneoMs: entero('PERF_P95_MS_ESCANEO', 800, 50, 5000),
+    p95CarritoMs: entero('PERF_P95_MS_CARRITO', 500, 50, 5000),
+    p99ObjetivoMs: entero('PERF_P99_MS', 1200, 50, 10000),
     barcode: env.PERF_BARCODE || '7750101000012',
     sku: env.PERF_SKU || 'ZAPVEL-38-NEG',
     entorno: modo === 'local' ? 'local,mock; H2; G6 fixture; G5 deshabilitado' : env.PERF_ENVIRONMENT,
@@ -64,11 +68,11 @@ export async function ejecutar(env = process.env) {
   if (c.modo !== 'local') throw new Error('Carga permitida únicamente en loopback efímero; producción prohibida');
   const token = c.modo === 'local' ? tokenLocal() : env.PERF_TOKEN;
   const escenarios = [
-    { nombre: 'catalogo', ruta: '/api/v1/retail/catalogo?page=0&size=20', limite: 800,
+    { nombre: 'catalogo', ruta: '/api/v1/retail/catalogo?page=0&size=20', limite: c.p95CatalogoMs,
       validar: j => Array.isArray(j?.items) && j.items.length > 0 && j.total >= j.items.length },
-    { nombre: 'escaneo', ruta: `/api/v1/retail/catalogo/codigo-barras/${encodeURIComponent(c.barcode)}`, limite: 800,
+    { nombre: 'escaneo', ruta: `/api/v1/retail/catalogo/codigo-barras/${encodeURIComponent(c.barcode)}`, limite: c.p95EscaneoMs,
       validar: j => j?.codigoBarras === c.barcode && j?.variante?.sku === c.sku && j.precio > 0 },
-    { nombre: 'carrito', ruta: '/api/v1/retail/carritos/calcular', limite: 500,
+    { nombre: 'carrito', ruta: '/api/v1/retail/carritos/calcular', limite: c.p95CarritoMs,
       cuerpo: JSON.stringify({ items: [{ sku: c.sku, cantidad: 2 }] }), validar: carritoValido },
   ];
   const intervaloMinimoMs = Math.ceil(60_000 / Math.min(c.maxRpm, c.vendedorMaxRpm));
@@ -157,7 +161,8 @@ export async function ejecutar(env = process.env) {
     + '|---|---|---|---|---|---|---|---|---|---|---|\n' + filas.join('\n')
     + '\n\nSmoke con tasa limitada, no prueba de capacidad concurrente. Carga cerrada: cada usuario espera respuesta y pausa. RPS medido, no tasa de llegada constante. '
     + 'Calentamiento excluido; latencia incluye lectura y validación de JSON. Cada endpoint exige al menos 20 muestras, '
-    + 'errores < 1% y p95 < 800 ms (catálogo/escaneo) o < 500 ms (carrito, objetivo operativo propuesto). '
+    + `errores < 1% y p95 < ${c.p95CatalogoMs} ms (catálogo), < ${c.p95EscaneoMs} ms (escaneo) y < ${c.p95CarritoMs} ms (carrito). `
+    + `Objetivo p99: ${c.p99ObjetivoMs} ms (informativo; el gate evalúa p95). `
     + 'La spec RF-04 exige < 800 ms: la columna de excedencias muestra incumplimientos que el p95 podría ocultar. '
     + 'Un gate aprobado no demuestra que todas las peticiones cumplan el límite ni capacidad máxima. '
     + 'La carga local mide H2 y mocks; no demuestra latencia de G5/G6/G7, PostgreSQL o nube. '

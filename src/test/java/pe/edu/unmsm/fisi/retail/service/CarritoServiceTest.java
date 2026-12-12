@@ -9,6 +9,7 @@ import pe.edu.unmsm.fisi.retail.dto.CalculoCarritoRequest;
 import pe.edu.unmsm.fisi.retail.dto.CalculoCarritoResponse;
 import pe.edu.unmsm.fisi.retail.dto.CarritoEsperaDto;
 import pe.edu.unmsm.fisi.retail.exception.ReglaNegocioException;
+import pe.edu.unmsm.fisi.retail.integracion.productos.PromocionesPort;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -16,6 +17,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Tests unitarios de {@link CarritoService} — F4 (RF-10, RF-11, RF-12).
@@ -63,6 +68,39 @@ class CarritoServiceTest {
             assertThat(respuesta.baseImponible().add(respuesta.montoIgv())).isEqualByComparingTo(respuesta.totalPagar());
             assertThat(respuesta.moneda()).isEqualTo("PEN");
             assertThat(respuesta.advertencias()).isEmpty();
+        }
+
+        private CalculoCarritoResponse conDescuento(String descuento, CalculoCarritoRequest.ItemCarritoCalculoDto... items) {
+            PromocionesPort promociones = mock(PromocionesPort.class);
+            when(promociones.evaluar(anyList(), isNull())).thenReturn(
+                    new PromocionesPort.Evaluacion("P-1", "Entrena 15%", new BigDecimal(descuento), false));
+            return new CarritoService(promociones).calcularTotales(new CalculoCarritoRequest(List.of(items), null));
+        }
+
+        @Test
+        @DisplayName("Dos prendas iguales con 15%: el precio por unidad queda exacto, a favor del cliente")
+        void descuentoConPrecioUnitarioExacto() {
+            CalculoCarritoResponse respuesta = conDescuento("23.97", item("ADI-ENT22-AZU-M", 2, "79.90"));
+
+            assertThat(respuesta.lineas().getFirst().precioFinal()).isEqualByComparingTo("135.82");
+            assertThat(respuesta.descuentoTotal()).isEqualByComparingTo("23.98");
+            assertThat(respuesta.totalPagar()).isEqualByComparingTo("135.82");
+        }
+
+        @Test
+        @DisplayName("Con varias líneas y cantidades, cada línea se puede repartir por unidad y suma el total")
+        void variasLineasConPrecioUnitarioExacto() {
+            CalculoCarritoResponse respuesta = conDescuento("57.31",
+                    item("A", 3, "79.90"), item("B", 2, "60.00"), item("C", 7, "34.90"), item("D", 1, "0.99"));
+
+            BigDecimal suma = BigDecimal.ZERO;
+            for (var linea : respuesta.lineas()) {
+                assertThat(linea.precioFinal().movePointRight(2).remainder(BigDecimal.valueOf(linea.cantidad())))
+                        .as(linea.sku()).isEqualByComparingTo("0");
+                suma = suma.add(linea.precioFinal());
+            }
+            assertThat(respuesta.totalPagar()).isEqualByComparingTo(suma);
+            assertThat(respuesta.subtotalBruto().subtract(respuesta.descuentoTotal())).isEqualByComparingTo(suma);
         }
 
         @Test
